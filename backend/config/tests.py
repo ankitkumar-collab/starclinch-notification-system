@@ -41,6 +41,11 @@ class EnvironmentConfigurationTests(SimpleTestCase):
 
     def test_development_defaults_are_local_and_safe(self):
         self.assertEqual(settings.REST_FRAMEWORK["DEFAULT_PERMISSION_CLASSES"], ["rest_framework.permissions.IsAuthenticated"])
+        self.assertEqual(
+            settings.REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"],
+            ["rest_framework.authentication.SessionAuthentication"],
+        )
+        self.assertTrue(settings.SESSION_COOKIE_HTTPONLY)
         self.assertEqual(database_from_env("", debug=True, base_dir=Path("/tmp/project"))["ENGINE"], "django.db.backends.sqlite3")
         self.assertEqual(secret_key_from_env("", debug=True), "local-development-only-insecure-key")
         self.assertEqual(allowed_hosts_from_env("", debug=True), ["localhost", "127.0.0.1"])

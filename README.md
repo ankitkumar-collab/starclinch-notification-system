@@ -37,6 +37,8 @@ Local development uses `development.sqlite3` if `DATABASE_URL` is empty; product
 
 Frontend setup: run `npm install` and `npm run dev` from `frontend/`.
 
+Create an administrator with `manage.py createsuperuser`, then use Django admin to create a regular demo account. The React site signs users in with an HttpOnly session cookie and CSRF protection; it does not store an API token in browser storage. The session APIs and staff-only trigger/template APIs are documented in `docs/api.md`.
+
 Do not put real credentials in source control. Copy placeholder values from the `.env.example` files into local `.env` files and set real values only in your local environment or deployment settings.
 
 ## Environment variables
@@ -60,6 +62,8 @@ Provider values are optional during local development. The app should show a cle
 | `WEB_PUSH_VAPID_SUBJECT` | VAPID contact URI, such as a mailto address |
 
 No credentials are included in this repository. Never commit `.env` files, API tokens, or private keys.
+
+For cross-origin React requests, configure `CORS_ALLOWED_ORIGINS` to the exact Vercel origin. Credentialed cookies are enabled; production session and CSRF cookies use `SameSite=None; Secure`. The optional `CSRF_TRUSTED_ORIGINS` defaults to the explicit CORS origin list.
 
 The initial Django user model is `accounts.User`, based on Django's `AbstractUser`. This is set before generating the account migration so later account fields do not require changing the project user model.
 

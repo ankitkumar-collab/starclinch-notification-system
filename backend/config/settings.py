@@ -78,8 +78,11 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "EXCEPTION_HANDLER": "accounts.exceptions.api_exception_handler",
+    "DEFAULT_THROTTLE_RATES": {"login": "5/minute"},
 }
 
 LANGUAGE_CODE = "en-us"
@@ -93,7 +96,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = not DEBUG
 SESSION_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax" if DEBUG else "None"
+SESSION_COOKIE_AGE = 60 * 60 * 12
 CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_HTTPONLY = False  # The React app reads this cookie to send X-CSRFToken.
+CSRF_COOKIE_SAMESITE = "Lax" if DEBUG else "None"
+CORS_ALLOW_CREDENTIALS = True
 # Do not apply HSTS to subdomains or enable browser preload without verifying
 # that every subdomain is HTTPS-only for this deployment.
 SECURE_HSTS_SECONDS = 3600 if not DEBUG else 0
@@ -124,4 +133,5 @@ LOGGING = {
 
 # Validate comma-separated settings during startup. Kept here to make accidental
 # whitespace or empty list values visible during configuration review.
-CSRF_TRUSTED_ORIGINS = split_csv(os.environ.get("CSRF_TRUSTED_ORIGINS", ""))
+CSRF_TRUSTED_ORIGINS = split_csv(os.environ.get("CSRF_TRUSTED_ORIGINS", "")) or CORS_ALLOWED_ORIGINS
+CSRF_FAILURE_VIEW = "accounts.views.csrf_failure"
