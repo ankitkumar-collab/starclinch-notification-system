@@ -22,7 +22,18 @@ docs/      Architecture, API, and testing documentation
 
 ## Local development
 
-Backend setup: create and activate a Python virtual environment, install `backend/requirements.txt`, and run `python manage.py runserver` from `backend/`.
+Backend setup: create and activate a Python virtual environment, install `backend/requirements.txt`, copy `backend/.env.example` to `backend/.env`, export its values in your shell, then run migrations and `python manage.py runserver` from `backend/`. For example, in Bash:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
+set -a && source .env && set +a
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py runserver
+```
+
+Local development uses `development.sqlite3` if `DATABASE_URL` is empty; production requires PostgreSQL.
 
 Frontend setup: run `npm install` and `npm run dev` from `frontend/`.
 
@@ -36,8 +47,10 @@ Provider values are optional during local development. The app should show a cle
 | --- | --- |
 | `DJANGO_SECRET_KEY` | Django signing key |
 | `DJANGO_DEBUG` | Enable local Django debug mode |
-| `DATABASE_URL` | Django database connection (Render deployment) |
-| `FRONTEND_URL` | Allowed frontend origin |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated Django hostnames |
+| `DATABASE_URL` | PostgreSQL connection URL; required when debug is off |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated explicit browser origins, including scheme |
+| `CSRF_TRUSTED_ORIGINS` | Optional comma-separated origins trusted by Django CSRF checks |
 | `WHATSAPP_ACCESS_TOKEN` | WhatsApp Cloud API sandbox token |
 | `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp sandbox phone number ID |
 | `POSTMARK_SERVER_TOKEN` | Postmark transactional email token |
@@ -47,6 +60,8 @@ Provider values are optional during local development. The app should show a cle
 | `WEB_PUSH_VAPID_SUBJECT` | VAPID contact URI, such as a mailto address |
 
 No credentials are included in this repository. Never commit `.env` files, API tokens, or private keys.
+
+The initial Django user model is `accounts.User`, based on Django's `AbstractUser`. This is set before generating the account migration so later account fields do not require changing the project user model.
 
 ## Deployment
 
