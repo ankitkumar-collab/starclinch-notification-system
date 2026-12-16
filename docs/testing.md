@@ -1,6 +1,6 @@
 # Testing and checks
 
-The initial scaffold does not contain business behavior or a feature test suite.
+The backend test suite covers the health endpoint, environment validation, trigger/template relationships and constraints, variable mapping validation, notification log sanitization and deletion behavior, and Web Push subscription validation.
 
 ## Local checks
 
@@ -8,6 +8,7 @@ Backend, from `backend/` after setting local environment values (for example, `s
 
 ```bash
 python -m pip install -r requirements.txt
+python manage.py migrate
 python manage.py check
 python manage.py test
 ```
@@ -19,4 +20,4 @@ npm install
 npm run build
 ```
 
-Feature tests should be added alongside future models, API permissions and validation, provider error handling, and frontend login/logout and admin flows. External provider tests must not claim delivery unless a real configured sandbox/provider confirms it.
+Additional tests are needed for future API permissions, provider error handling, and frontend login/logout and admin flows. External provider tests must not claim delivery unless a real configured sandbox/provider confirms it.

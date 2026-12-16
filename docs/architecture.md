@@ -2,7 +2,7 @@
 
 ## Initial structure
 
-- `backend/`: Django project and local SQLite configuration. Django is the API host for the eventual notification management system and is intended for Render deployment.
+- `backend/`: Django project with local SQLite development storage and PostgreSQL selected through `DATABASE_URL`. Django is the API host and is intended for Render deployment.
 - `frontend/`: React application bundled by Vite. The frontend is intended for Vercel deployment.
 - `docs/`: implementation notes for architecture, API contracts, and verification.
 
@@ -10,7 +10,15 @@
 
 The browser app will handle website user flows, the administrator interface, and browser Web Push subscription. Django will own authentication-facing event intake, trigger/template configuration, permission checks, provider configuration, and delivery status. Provider adapters are planned for WhatsApp Cloud API sandbox, transactional email, and browser-only Web Push.
 
-This initial scaffold has no business models, API endpoints, authentication flows, provider calls, or delivery behavior. Those will be implemented and documented in later phases. Android and iOS push are out of scope.
+## Database relationships
+
+- A `Trigger` has many `NotificationTemplate` rows. A unique database constraint on `(trigger, channel)` permits one WhatsApp, Email, and Web Push template per trigger.
+- A `NotificationLog` belongs to a trigger and may reference its template and user. Deleting a trigger is protected while history exists; deleting a template or user preserves history and clears that optional reference.
+- A `PushSubscription` belongs to a user. Its endpoint is indexed through a unique SHA-256 digest so the full endpoint does not need a long unique index. Subscription endpoint and keys are hidden from the admin interface.
+
+Template variable mappings are JSON objects from a simple placeholder name to a dotted context path, such as `{"first_name": "user.first_name"}`. Expressions, nested mapping values, and paths to passwords or credentials are rejected. Provider response logs remove credential and recipient fields and redact common bearer-token, email, and phone patterns before persistence.
+
+Models and the health endpoint now exist. Trigger/template APIs, authentication flows, provider calls, and delivery behavior are still future work. Android and iOS push are out of scope.
 
 ## Environment configuration
 
