@@ -1,0 +1,59 @@
+# StarClinch Notification Management System
+
+A full-stack assessment project for managing and delivering website notifications. The implementation will use a Django API hosted on Render and a React + Vite website/admin panel hosted on Vercel.
+
+## Scope
+
+- Website events: Login and Logout.
+- Channels for each event: WhatsApp Cloud API sandbox, transactional email, and browser-only Web Push.
+- Admin dashboard: one row per trigger and one column per channel. Each trigger/channel template can be created, edited, enabled or disabled, and test-sent.
+- User login and logout flows fire the matching notification event.
+- Provider configuration is read from environment variables. Missing credentials must appear as not configured; local development must not claim delivery when no provider sends a message.
+
+Android and iOS push are out of scope.
+
+## Planned layout
+
+```text
+backend/   Django REST API, notification models, delivery services, and tests
+frontend/  React + Vite user flows, admin dashboard, and browser push subscription
+docs/      Architecture, API, and testing documentation
+```
+
+## Local development
+
+Backend setup: create and activate a Python virtual environment, install `backend/requirements.txt`, and run `python manage.py runserver` from `backend/`.
+
+Frontend setup: run `npm install` and `npm run dev` from `frontend/`.
+
+Do not put real credentials in source control. Copy placeholder values from the `.env.example` files into local `.env` files and set real values only in your local environment or deployment settings.
+
+## Environment variables
+
+Provider values are optional during local development. The app should show a clear not-configured state when a provider is unavailable.
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django signing key |
+| `DJANGO_DEBUG` | Enable local Django debug mode |
+| `DATABASE_URL` | Django database connection (Render deployment) |
+| `FRONTEND_URL` | Allowed frontend origin |
+| `WHATSAPP_ACCESS_TOKEN` | WhatsApp Cloud API sandbox token |
+| `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp sandbox phone number ID |
+| `POSTMARK_SERVER_TOKEN` | Postmark transactional email token |
+| `POSTMARK_FROM_EMAIL` | Verified sender address |
+| `WEB_PUSH_VAPID_PUBLIC_KEY` | Browser push subscription public key |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | Web Push signing key; keep secret |
+| `WEB_PUSH_VAPID_SUBJECT` | VAPID contact URI, such as a mailto address |
+
+No credentials are included in this repository. Never commit `.env` files, API tokens, or private keys.
+
+## Deployment
+
+- Backend: Django service on Render.
+- Frontend: Vite static app on Vercel.
+- Configure secrets in each host's environment settings. Live provider delivery and deployment will be documented only after they have been configured and verified.
+
+## Assessment reference
+
+The supplied assignment PDF defines the admin trigger/channel matrix, sandbox integrations, two-trigger minimum, browser-only push, deployment targets, and final walkthrough deliverable. Implementation decisions and setup steps will be recorded here as the project progresses.
