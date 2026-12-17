@@ -71,3 +71,18 @@ class EmailTestSendSerializer(serializers.Serializer):
         if not isinstance(value, dict):
             raise serializers.ValidationError("Event context must be a JSON object.")
         return value
+
+
+class WebPushTestSendSerializer(serializers.Serializer):
+    recipient_context = serializers.JSONField(required=False, default=dict)
+    event_context = serializers.JSONField(required=False, default=dict)
+
+    def validate_recipient_context(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Recipient context must be a JSON object.")
+        return value
+
+    def validate_event_context(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Event context must be a JSON object.")
+        return value

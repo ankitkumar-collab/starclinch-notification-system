@@ -9,7 +9,12 @@ from notifications.dispatcher import _normalize_result
 from notifications.models import NotificationChannel, NotificationLog, NotificationTemplate
 from notifications.providers import NotConfiguredProvider, ProviderResult, get_provider_service
 from notifications.rendering import TemplateRenderError, render_template
-from notifications.serializers import EmailTestSendSerializer, NotificationTemplateSerializer, WhatsAppTestSendSerializer
+from notifications.serializers import (
+    EmailTestSendSerializer,
+    NotificationTemplateSerializer,
+    WebPushTestSendSerializer,
+    WhatsAppTestSendSerializer,
+)
 
 
 class NotificationTemplateAdminViewSet(
@@ -33,6 +38,9 @@ class NotificationTemplateAdminViewSet(
         elif template.channel == NotificationChannel.EMAIL:
             test_serializer_class = EmailTestSendSerializer
             recipient_field = "email"
+        elif template.channel == NotificationChannel.WEB_PUSH:
+            test_serializer_class = WebPushTestSendSerializer
+            recipient_field = None
         else:
             return Response(
                 {
@@ -46,7 +54,11 @@ class NotificationTemplateAdminViewSet(
 
         provider = get_provider_service(template.channel)
         if isinstance(provider, NotConfiguredProvider):
-            provider_name = "WhatsApp" if template.channel == NotificationChannel.WHATSAPP else "Email"
+            provider_name = {
+                NotificationChannel.WHATSAPP: "WhatsApp",
+                NotificationChannel.EMAIL: "Email",
+                NotificationChannel.WEB_PUSH: "OneSignal Web Push",
+            }[template.channel]
             return Response(
                 {"error": {"code": "provider_not_configured", "message": f"{provider_name} is not configured. No message was sent."}},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -55,7 +67,8 @@ class NotificationTemplateAdminViewSet(
         serializer = test_serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         recipient_context = dict(serializer.validated_data["recipient_context"])
-        recipient_context[recipient_field] = serializer.validated_data[recipient_field]
+        if recipient_field:
+            recipient_context[recipient_field] = serializer.validated_data[recipient_field]
         try:
             message = render_template(
                 template,
@@ -71,10 +84,15 @@ class NotificationTemplateAdminViewSet(
                 template=template,
                 message=message,
                 recipient_context=recipient_context,
+                user=request.user,
             )
         except Exception:
             # Provider exceptions can contain credentials or recipient data.
-            provider_name = "WhatsApp" if template.channel == NotificationChannel.WHATSAPP else "Email"
+            provider_name = {
+                NotificationChannel.WHATSAPP: "WhatsApp",
+                NotificationChannel.EMAIL: "Email",
+                NotificationChannel.WEB_PUSH: "Web Push",
+            }[template.channel]
             result = ProviderResult(
                 status=NotificationLog.Status.FAILED,
                 provider_status="provider_error",
@@ -95,7 +113,11 @@ class NotificationTemplateAdminViewSet(
         )
 
         if log.status == NotificationLog.Status.ACCEPTED:
-            provider_name = "Meta" if template.channel == NotificationChannel.WHATSAPP else "Email provider"
+            provider_name = {
+                NotificationChannel.WHATSAPP: "Meta",
+                NotificationChannel.EMAIL: "Email provider",
+                NotificationChannel.WEB_PUSH: "OneSignal",
+            }[template.channel]
             return Response(
                 {
                     "status": log.status,
@@ -105,21 +127,30 @@ class NotificationTemplateAdminViewSet(
                 status=status.HTTP_202_ACCEPTED,
             )
         if log.status == NotificationLog.Status.NOT_CONFIGURED:
-            provider_name = "WhatsApp" if template.channel == NotificationChannel.WHATSAPP else "Email"
+            provider_name = {
+                NotificationChannel.WHATSAPP: "WhatsApp",
+                NotificationChannel.EMAIL: "Email",
+                NotificationChannel.WEB_PUSH: "OneSignal Web Push",
+            }[template.channel]
             return Response(
                 {"error": {"code": "provider_not_configured", "message": f"{provider_name} is not configured. No message was sent."}},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        if safe_result.error_details.get("code") == "invalid_recipient":
+        if safe_result.error_details.get("code") in {"invalid_recipient", "unsubscribed", "invalid_subscription"}:
             return Response(
-                {"error": {"code": "invalid_recipient", "message": "Enter a valid recipient address."}},
-                status=status.HTTP_400_BAD_REQUEST,
+                {
+                    "error": {
+                        "code": safe_result.error_details["code"],
+                        "message": safe_result.error_details.get("message", "No active browser subscription is available."),
+                    }
+                },
+                status=status.HTTP_409_CONFLICT if template.channel == NotificationChannel.WEB_PUSH else status.HTTP_400_BAD_REQUEST,
             )
         return Response(
             {
                 "error": {
                     "code": safe_result.error_details.get("code", "provider_error"),
-                    "message": safe_result.error_details.get("message", "WhatsApp test send failed."),
+                    "message": safe_result.error_details.get("message", "Provider test send failed."),
                     "notification_log_id": log.pk,
                 }
             },

@@ -60,15 +60,18 @@ Provider values are optional during local development. The app should show a cle
 | `POSTMARK_FROM_EMAIL` | Postmark verified sender address; used only when `EMAIL_PROVIDER=postmark` |
 | `BREVO_API_KEY` | Brevo API key; used only when `EMAIL_PROVIDER=brevo` |
 | `BREVO_FROM_EMAIL` | Brevo verified sender address; used only when `EMAIL_PROVIDER=brevo` |
-| `WEB_PUSH_VAPID_PUBLIC_KEY` | Browser push subscription public key |
-| `WEB_PUSH_VAPID_PRIVATE_KEY` | Web Push signing key; keep secret |
-| `WEB_PUSH_VAPID_SUBJECT` | VAPID contact URI, such as a mailto address |
-
+| `ONESIGNAL_APP_ID` | OneSignal Web Push app ID used by the backend sender |
+| `ONESIGNAL_REST_API_KEY` | OneSignal REST API key; backend only, keep secret |
+| `VITE_ONESIGNAL_APP_ID` | Public OneSignal app ID used by the browser Web SDK; must match `ONESIGNAL_APP_ID` |
 No credentials are included in this repository. Never commit `.env` files, API tokens, or private keys.
 
 ### Transactional email provider selection
 
 **Current selection: none by default.** Set `EMAIL_PROVIDER=postmark` or `EMAIL_PROVIDER=brevo` to select exactly one provider. The service reads only that provider's credential and verified sender settings. Missing selected-provider configuration returns `not_configured`; it never switches to the other provider automatically. See [email provider setup](docs/email-provider-setup.md) for sender verification and test-send instructions.
+
+### Browser Web Push
+
+Web Push uses the OneSignal Web SDK and OneSignal's REST API. The app stores only the OneSignal browser subscription ID with the signed-in user; endpoints and browser push keys stay with OneSignal. Configure the Web platform and the exact Vercel site origin in OneSignal. Android and iOS app platforms are not configured. See [OneSignal Web Push setup](docs/onesignal-web-push.md).
 
 For cross-origin React requests, configure `CORS_ALLOWED_ORIGINS` to the exact Vercel origin. Credentialed cookies are enabled; production session and CSRF cookies use `SameSite=None; Secure`. The optional `CSRF_TRUSTED_ORIGINS` defaults to the explicit CORS origin list.
 

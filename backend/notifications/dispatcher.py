@@ -129,6 +129,7 @@ def dispatch_trigger_event(
                     template=template,
                     message=message,
                     recipient_context=recipient_context,
+                    user=user,
                 )
             except Exception:
                 # Do not include exception text; provider exceptions can contain credentials or PII.

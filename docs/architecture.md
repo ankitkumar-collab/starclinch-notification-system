@@ -14,11 +14,11 @@ The browser app will handle website user flows, the administrator interface, and
 
 - A `Trigger` has many `NotificationTemplate` rows. A unique database constraint on `(trigger, channel)` permits one WhatsApp, Email, and Web Push template per trigger.
 - A `NotificationLog` belongs to a trigger and may reference its template and user. Deleting a trigger is protected while history exists; deleting a template or user preserves history and clears that optional reference.
-- A `PushSubscription` belongs to a user. Its endpoint is indexed through a unique SHA-256 digest so the full endpoint does not need a long unique index. Subscription endpoint and keys are hidden from the admin interface.
+- A `PushSubscription` belongs to a user and stores the OneSignal subscription UUID, active state, and timestamps. Browser endpoints and push keys remain with OneSignal.
 
 Template variable mappings are JSON objects from a simple placeholder name to a dotted context path, such as `{"first_name": "user.first_name"}`. Expressions, nested mapping values, and paths to passwords or credentials are rejected. Provider response logs remove credential and recipient fields and redact common bearer-token, email, and phone patterns before persistence.
 
-The internal notification dispatcher now finds active triggers, renders templates from controlled user/recipient/event mappings, and attempts enabled channels independently. A provider service interface keeps provider HTTP outside the dispatcher. WhatsApp selects a Meta Cloud API adapter when credentials are configured; Email and Web Push still return `not_configured`. Rendered bodies and recipient context are not written to logs. Android and iOS push are out of scope.
+The internal notification dispatcher now finds active triggers, renders templates from controlled user/recipient/event mappings, and attempts enabled channels independently. A provider service interface keeps provider HTTP outside the dispatcher. WhatsApp selects a Meta Cloud API adapter, Email selects only the explicitly configured Postmark or Brevo adapter, and Web Push targets OneSignal subscriptions associated with the recipient. Provider acceptance is recorded as acceptance, never as confirmed delivery. Rendered bodies and recipient context are not written to logs. Android and iOS push are out of scope.
 
 ## Environment configuration
 

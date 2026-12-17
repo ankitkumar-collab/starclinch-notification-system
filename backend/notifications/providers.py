@@ -16,12 +16,12 @@ class ProviderResult:
 
 
 class ProviderService(Protocol):
-    def send(self, *, template, message, recipient_context) -> ProviderResult:
+    def send(self, *, template, message, recipient_context, user=None) -> ProviderResult:
         """Attempt delivery and return metadata; implementations own provider I/O."""
 
 
 class NotConfiguredProvider:
-    def send(self, *, template, message, recipient_context):
+    def send(self, *, template, message, recipient_context, user=None):
         return ProviderResult(
             status=NotificationLog.Status.NOT_CONFIGURED,
             provider_status="not_configured",
@@ -44,6 +44,12 @@ def get_provider_service(channel):
         from notifications.transactional_email import TransactionalEmailService
 
         service = TransactionalEmailService.from_environment()
+        if service.is_configured:
+            return service
+    elif channel == "web_push":
+        from notifications.onesignal_push import OneSignalWebPushService
+
+        service = OneSignalWebPushService.from_environment()
         if service.is_configured:
             return service
     return NotConfiguredProvider()

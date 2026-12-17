@@ -58,7 +58,7 @@ class TransactionalEmailService:
             return False
         return _valid_email(self.sender)
 
-    def send(self, *, template, message, recipient_context):
+    def send(self, *, template, message, recipient_context, user=None):
         """Send one rendered email; provider response text is never returned or logged."""
         if not self.is_configured:
             return _failure(

@@ -20,4 +20,4 @@ npm install
 npm run build
 ```
 
-WhatsApp Cloud API and Postmark/Brevo unit tests mock the HTTP transport and cover request payloads, recipient validation, provider selection, unconfigured credentials, provider errors, and timeouts. They do not contact external providers. Follow [whatsapp-sandbox.md](whatsapp-sandbox.md) or [email-provider-setup.md](email-provider-setup.md) to configure a real sandbox/sender before attempting a live send. External provider tests must not claim delivery unless a real configured sandbox/provider confirms it.
+WhatsApp, Postmark/Brevo, and OneSignal unit tests mock the HTTP transport and cover request payloads, recipient/subscription validation, provider selection, unconfigured credentials, provider errors, and timeouts. They do not contact external providers. Follow [whatsapp-sandbox.md](whatsapp-sandbox.md), [email-provider-setup.md](email-provider-setup.md), or [onesignal-web-push.md](onesignal-web-push.md) to configure a real provider before attempting a live send. External provider tests must not claim delivery unless a real configured provider confirms it.

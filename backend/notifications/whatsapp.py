@@ -52,7 +52,7 @@ class WhatsAppCloudAPIService:
             and re.fullmatch(r"[0-9]{1,64}", self.phone_number_id)
         )
 
-    def send(self, *, template, message, recipient_context):
+    def send(self, *, template, message, recipient_context, user=None):
         """Attempt one template send and return safe, normalized provider metadata."""
         if not self.is_configured:
             return _failure(

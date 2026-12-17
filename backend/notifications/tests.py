@@ -352,6 +352,56 @@ class NotificationTemplateApiTests(APITestCase):
         self.assertEqual(log.status, NotificationLog.Status.FAILED)
         self.assertEqual(log.error_details["code"], "provider_error")
 
+    @patch("notifications.views.get_provider_service")
+    def test_web_push_test_send_targets_admin_and_does_not_claim_delivery(self, get_provider):
+        self.authenticate_admin()
+        template = NotificationTemplate.objects.create(
+            trigger=self.trigger,
+            channel=NotificationChannel.WEB_PUSH,
+            title="Admin test",
+            body="A browser push test",
+        )
+        provider = Mock()
+        provider.send.return_value = ProviderResult(
+            status=NotificationLog.Status.ACCEPTED,
+            provider_status="accepted",
+            provider_message_id="onesignal-test-123",
+            provider_response={"http_status": 200, "recipients": 1},
+        )
+        get_provider.return_value = provider
+
+        response = self.client.post(f"{self.endpoint}{template.pk}/test-send/", {}, format="json")
+
+        self.assertEqual(response.status_code, 202)
+        self.assertIn("Delivery is not confirmed", response.data["message"])
+        self.assertEqual(provider.send.call_args.kwargs["user"], self.admin)
+        self.assertEqual(provider.send.call_args.kwargs["message"].title, "Admin test")
+        log = NotificationLog.objects.get(template=template)
+        self.assertEqual(log.user, self.admin)
+        self.assertEqual(log.provider_message_id, "onesignal-test-123")
+
+    @patch("notifications.views.get_provider_service")
+    def test_web_push_test_send_reports_unsubscribed_without_success_claim(self, get_provider):
+        self.authenticate_admin()
+        template = NotificationTemplate.objects.create(
+            trigger=self.trigger,
+            channel=NotificationChannel.WEB_PUSH,
+            title="Admin test",
+            body="A browser push test",
+        )
+        provider = Mock()
+        provider.send.return_value = ProviderResult(
+            status=NotificationLog.Status.FAILED,
+            provider_status="unsubscribed",
+            error_details={"code": "unsubscribed", "message": "No active browser subscription."},
+        )
+        get_provider.return_value = provider
+
+        response = self.client.post(f"{self.endpoint}{template.pk}/test-send/", {}, format="json")
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["error"]["code"], "unsubscribed")
+
 
 class NotificationLogModelTests(TestCase):
     def setUp(self):

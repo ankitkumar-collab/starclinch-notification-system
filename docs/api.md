@@ -12,6 +12,8 @@ The API uses Django session authentication only; it does not issue bearer or DRF
 | `POST` | `/api/auth/login/` | Public + CSRF | Accepts `username` and `password`; establishes a session and returns a safe user profile. Invalid credentials return a generic error. |
 | `GET` | `/api/auth/me/` | Authenticated session | Returns the current session user’s safe profile. |
 | `POST` | `/api/auth/logout/` | Authenticated session + CSRF | Flushes the session and returns `{"status":"logged_out"}`. |
+| `POST` | `/api/push/subscriptions/` | Authenticated session + CSRF | Accepts `subscription_id`; associates the browser subscription with the current user. |
+| `DELETE` | `/api/push/subscriptions/` | Authenticated session + CSRF | Accepts `subscription_id`; marks only the current user's subscription inactive. |
 
 Profiles contain `id`, `username`, `first_name`, `last_name`, and `is_staff`. Passwords, session IDs, and credentials are never returned in JSON. Login is throttled to five attempts per minute using Django’s configured cache.
 
@@ -25,9 +27,9 @@ Every route below requires an authenticated Django staff user (`is_staff=true`),
 | `GET`, `PUT`, `PATCH` | `/api/admin/triggers/{id}/` | Read or edit a trigger, including `is_active`. |
 | `GET`, `POST` | `/api/admin/templates/` | List or create channel templates. |
 | `GET`, `PUT`, `PATCH` | `/api/admin/templates/{id}/` | Read or edit a template, including `is_enabled`. |
-| `POST` | `/api/admin/templates/{id}/test-send/` | WhatsApp and Email test-send when configured; Web Push returns `503 provider_not_configured`. |
+| `POST` | `/api/admin/templates/{id}/test-send/` | Test-sends configured WhatsApp, Email, or Web Push template. |
 
-WhatsApp test-send requires `{"phone":"+15551234567"}`; Email test-send requires `{"email":"recipient@example.com"}`. Optional `recipient_context` and `event_context` JSON objects supply mapped template variables. A `202` response means the selected provider accepted the request for processing; it does not confirm delivery. The response never includes the recipient address or provider credentials. Configure WhatsApp using [WhatsApp sandbox setup](whatsapp-sandbox.md), or set `EMAIL_PROVIDER` and its matching email credentials as described in [email provider setup](email-provider-setup.md).
+WhatsApp test-send requires `{"phone":"+15551234567"}`; Email test-send requires `{"email":"recipient@example.com"}`. Web Push test-send accepts optional `recipient_context` and `event_context` objects and targets the administrator's own active browser subscription. A `202` response means the selected provider accepted the request for processing; it does not confirm delivery. The response never includes provider credentials. Configure WhatsApp using [WhatsApp sandbox setup](whatsapp-sandbox.md), email using [email provider setup](email-provider-setup.md), and browser push using [OneSignal Web Push setup](onesignal-web-push.md).
 
 Templates require a trigger ID, a supported channel, and `is_enabled` (defaults to `true`). Each trigger can have at most one template per channel. Email requires `subject` and `body`; Web Push requires `title` and `body`. Named variables use `{{first_name}}` syntax and must have a matching safe mapping such as `{"first_name":"user.first_name"}`.
 
