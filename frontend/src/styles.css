@@ -91,11 +91,12 @@ h1, h2, h3, .brand-lockup strong { font-family: Inter, ui-sans-serif, system-ui,
 .notification-table .trigger-column, .notification-table .trigger-cell { width: 22%; }
 .channel-heading { display: grid; gap: 4px; }
 .channel-heading small { color: #9aa5aa; font-size: 9px; font-weight: 500; letter-spacing: .02em; text-transform: none; }
-.trigger-cell { display: flex; align-items: center; gap: 10px; color: #253740; font-size: 12px; }
-.trigger-cell > span:nth-child(2) { min-width: 0; display: grid; gap: 4px; }
+.trigger-cell { display: grid; grid-template-columns: 31px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; color: #253740; font-size: 12px; }
+.trigger-copy { min-width: 0; display: grid; gap: 4px; }
 .trigger-cell strong { font-size: 12px; }
 .trigger-cell code { color: #89969c; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 400; }
-.trigger-edit-button { margin-left: auto; }
+.trigger-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.trigger-edit-button { flex: 0 0 auto; }
 .trigger-mark { width: 31px; height: 31px; display: inline-grid; flex: 0 0 auto; place-items: center; border-radius: 9px; font-size: 18px; }
 .mark-login { color: #167a72; background: #e5f4ef; }
 .mark-logout { color: #b47945; background: #fbf0e4; }
@@ -113,7 +114,6 @@ h1, h2, h3, .brand-lockup strong { font-family: Inter, ui-sans-serif, system-ui,
 .pill { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 999px; font-size: 9px; font-weight: 700; text-transform: capitalize; }
 .pill-enabled { color: #197a60; background: #e5f5ee; }
 .pill-muted { color: #77838a; background: #eef1f2; }
-.trigger-cell .pill { margin-left: auto; }
 .footnote { margin: 14px 2px 0; color: #87949a; font-size: 10px; line-height: 1.6; }
 .page-notice { margin: 0 0 16px; }
 .notice { padding: 11px 13px; border: 1px solid transparent; border-radius: 8px; font-size: 12px; line-height: 1.55; }

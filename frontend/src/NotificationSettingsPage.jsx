@@ -180,9 +180,11 @@ export default function NotificationSettingsPage() {
                       <span className={`trigger-mark ${trigger.key === "login" ? "mark-login" : trigger.key === "logout" ? "mark-logout" : "mark-other"}`}>
                         {trigger.key === "login" ? "↗" : trigger.key === "logout" ? "↙" : "◇"}
                       </span>
-                      <span><strong>{trigger.name}</strong><code>{trigger.key}</code></span>
-                      <button type="button" className="button button-small button-quiet trigger-edit-button" onClick={() => setEditingTrigger(trigger)}>Edit</button>
-                      {!trigger.is_active && <span className="pill pill-muted">Inactive</span>}
+                      <span className="trigger-copy"><strong>{trigger.name}</strong><code>{trigger.key}</code></span>
+                      <span className="trigger-tools">
+                        <button type="button" className="button button-small button-quiet trigger-edit-button" onClick={() => setEditingTrigger(trigger)}>Edit</button>
+                        {!trigger.is_active && <span className="pill pill-muted">Inactive</span>}
+                      </span>
                     </th>
                     {CHANNELS.map((channel) => {
                       const template = templateIndex.get(`${trigger.id}:${channel.key}`);
