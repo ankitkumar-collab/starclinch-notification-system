@@ -27,9 +27,12 @@ class SessionAuthenticationTests(APITestCase):
     def csrf_token(self):
         response = self.client.get(reverse("auth-csrf"))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ready"})
-        self.assertNotIn("csrf", response.json())
-        return self.client.cookies["csrftoken"].value
+        self.assertEqual(response.json()["status"], "ready")
+        token = response.json()["csrfToken"]
+        self.assertTrue(token)
+        self.assertEqual(len(token), 64)
+        self.assertIn("csrftoken", self.client.cookies)
+        return token
 
     def login(self, username="website-user", password="correct-horse-battery-staple"):
         csrf_token = self.csrf_token()

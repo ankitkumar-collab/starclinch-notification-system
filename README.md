@@ -74,7 +74,7 @@ No credentials are included in this repository. Never commit `.env` files, API t
 
 Web Push uses the OneSignal Web SDK and OneSignal's REST API. The app stores only the OneSignal browser subscription ID with the signed-in user; endpoints and browser push keys stay with OneSignal. Configure the Web platform and the exact Vercel site origin in OneSignal. Android and iOS app platforms are not configured. See [OneSignal Web Push setup](docs/onesignal-web-push.md).
 
-The Vercel deployment proxies `/api/*` to Render so the browser uses one origin for React and Django session/CSRF cookies. Set `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` to the exact Vercel origin; leave `CSRF_COOKIE_DOMAIN` blank. Do not set production `VITE_API_BASE_URL`, which would bypass the proxy.
+The Vercel deployment proxies `/api/*` to Render so the browser uses one origin for React and Django session/CSRF cookies. The CSRF bootstrap endpoint returns a masked token for the React client and also sets Django's CSRF cookie. Set `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` to the exact Vercel origin; leave `CSRF_COOKIE_DOMAIN` blank. Do not set production `VITE_API_BASE_URL`, which would bypass the proxy.
 
 The initial Django user model is `accounts.User`, based on Django's `AbstractUser`. This is set before generating the account migration so later account fields do not require changing the project user model.
 

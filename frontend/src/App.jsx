@@ -132,6 +132,9 @@ export default function App() {
       headers: csrfHeaders(),
       body: JSON.stringify(credentials),
     });
+    // Django rotates the CSRF secret during login; refresh the client token
+    // before any follow-up authenticated writes (logout, template edits, push).
+    await bootstrapCsrf();
     setAuthError("");
     setUser(payload.user);
     return payload.user;

@@ -1,7 +1,7 @@
 from django.contrib.auth import login as django_login
 from django.contrib.auth import logout as django_logout
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie, get_token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -29,8 +29,8 @@ def no_store(response):
 
 @ensure_csrf_cookie
 def csrf_bootstrap(request):
-    """Set the CSRF cookie; its value is never returned in the response body."""
-    return no_store(JsonResponse({"status": "ready"}))
+    """Set the CSRF cookie and return its masked token for the React client."""
+    return no_store(JsonResponse({"status": "ready", "csrfToken": get_token(request)}))
 
 
 def csrf_failure(request, reason=""):

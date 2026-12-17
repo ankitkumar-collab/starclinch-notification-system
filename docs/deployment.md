@@ -4,7 +4,7 @@ This repository is configured for a Django API on Render and a React/Vite static
 
 ## Browser-session and API proxy setup
 
-The frontend uses `frontend/vercel.json` to proxy `/api/*` requests to the Render API. The browser therefore talks to the Vercel origin for both the UI and API, allowing Django's session and CSRF cookies to work without purchasing a custom domain. The proxy target currently points to `https://starclinch-notification-system-mwgw.onrender.com`; update that destination if the Render service hostname changes.
+The frontend uses `frontend/vercel.json` to proxy `/api/*` requests to the Render API. The browser therefore talks to the Vercel origin for both the UI and API, allowing Django's session and CSRF cookies to work without purchasing a custom domain. The CSRF bootstrap response supplies a masked token to the React client while Django also sets its CSRF cookie. The proxy target currently points to `https://starclinch-notification-system-mwgw.onrender.com`; update that destination if the Render service hostname changes.
 
 Do not set production `VITE_API_BASE_URL` to the Render hostname; that bypasses the proxy and reintroduces cross-site cookie restrictions. Leave `CSRF_COOKIE_DOMAIN` blank. Set the exact Vercel production origin in `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` (no path or trailing slash). Add preview origins only if you intentionally want previews to access production APIs; production Web Push also requires the exact site origin to be configured in OneSignal.
 

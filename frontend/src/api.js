@@ -2,6 +2,8 @@ export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? "http://localhost:8000" : "")
 ).replace(/\/$/, "");
 
+let csrfToken = "";
+
 export function readCookie(name) {
   const prefix = `${name}=`;
   const item = document.cookie.split(";").map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(prefix));
@@ -37,13 +39,14 @@ export async function request(path, options = {}) {
 }
 
 export async function bootstrapCsrf() {
-  await request("/api/auth/csrf/");
+  const payload = await request("/api/auth/csrf/");
+  csrfToken = payload?.csrfToken || "";
 }
 
 export function csrfHeaders(json = true) {
   return {
     ...(json ? { "Content-Type": "application/json" } : {}),
-    "X-CSRFToken": readCookie("csrftoken"),
+    "X-CSRFToken": csrfToken,
   };
 }
 
