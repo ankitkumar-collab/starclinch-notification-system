@@ -74,7 +74,7 @@ No credentials are included in this repository. Never commit `.env` files, API t
 
 Web Push uses the OneSignal Web SDK and OneSignal's REST API. The app stores only the OneSignal browser subscription ID with the signed-in user; endpoints and browser push keys stay with OneSignal. Configure the Web platform and the exact Vercel site origin in OneSignal. Android and iOS app platforms are not configured. See [OneSignal Web Push setup](docs/onesignal-web-push.md).
 
-For cross-origin React requests, configure `CORS_ALLOWED_ORIGINS` to the exact Vercel origin. Credentialed cookies are enabled; production session and CSRF cookies use `SameSite=None; Secure`. The optional `CSRF_TRUSTED_ORIGINS` defaults to the explicit CORS origin list.
+The Vercel deployment proxies `/api/*` to Render so the browser uses one origin for React and Django session/CSRF cookies. Set `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` to the exact Vercel origin; leave `CSRF_COOKIE_DOMAIN` blank. Do not set production `VITE_API_BASE_URL`, which would bypass the proxy.
 
 The initial Django user model is `accounts.User`, based on Django's `AbstractUser`. This is set before generating the account migration so later account fields do not require changing the project user model.
 
@@ -82,7 +82,7 @@ The initial Django user model is `accounts.User`, based on Django's `AbstractUse
 
 - Backend: Django service on Render with PostgreSQL, WhiteNoise static serving, Gunicorn, and pre-deploy migrations.
 - Frontend: Vite static app on Vercel with SPA rewrites.
-- Follow [production deployment steps](docs/deployment.md) for custom domains, environment variables, dashboard configuration, and checks. This repository is prepared for deployment; no live deployment is claimed.
+- Follow [production deployment steps](docs/deployment.md) for environment variables, dashboard configuration, the Vercel API proxy, and checks. This repository is prepared for deployment; no live deployment is claimed.
 
 ## Assessment reference
 

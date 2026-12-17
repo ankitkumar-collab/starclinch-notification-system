@@ -2,16 +2,11 @@
 
 This repository is configured for a Django API on Render and a React/Vite static site on Vercel. These instructions prepare the projects; they do not mean either service has been deployed or verified.
 
-## Domain and browser-session setup
+## Browser-session and API proxy setup
 
-Use two custom domains under the same registered parent domain, for example:
+The frontend uses `frontend/vercel.json` to proxy `/api/*` requests to the Render API. The browser therefore talks to the Vercel origin for both the UI and API, allowing Django's session and CSRF cookies to work without purchasing a custom domain. The proxy target currently points to `https://starclinch-notification-system-mwgw.onrender.com`; update that destination if the Render service hostname changes.
 
-- Frontend: `https://app.example.com` on Vercel.
-- API: `https://api.example.com` on Render.
-
-This matters for the current Django session login. The browser sends credentialed API requests, and Django's readable CSRF cookie must be available to both subdomains. Configure `CSRF_COOKIE_DOMAIN=.example.com`; the session cookie remains scoped to the API host. Using unrelated default hosts such as `*.vercel.app` and `*.onrender.com` can be blocked by browsers' third-party-cookie protections and cannot share a CSRF cookie domain reliably.
-
-Use only the exact frontend origin in CORS and CSRF settings. Do not add a wildcard or a trailing slash. Add preview origins only if you intentionally want that preview to access the production API; production Web Push also requires the exact site origin to be configured in OneSignal.
+Do not set production `VITE_API_BASE_URL` to the Render hostname; that bypasses the proxy and reintroduces cross-site cookie restrictions. Leave `CSRF_COOKIE_DOMAIN` blank. Set the exact Vercel production origin in `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` (no path or trailing slash). Add preview origins only if you intentionally want previews to access production APIs; production Web Push also requires the exact site origin to be configured in OneSignal.
 
 ## Render deployment
 
@@ -32,14 +27,13 @@ The root `render.yaml` defines a Python web service rooted at `backend/`, produc
 5. In the service's **Environment** page, set:
 
    - `DATABASE_URL`: the PostgreSQL **Internal Database URL** copied above.
-   - `DJANGO_ALLOWED_HOSTS`: the actual API hostname(s), with no scheme, e.g. `api.example.com,starclinch-notification-api.onrender.com`.
-   - `CORS_ALLOWED_ORIGINS`: `https://app.example.com`.
-   - `CSRF_TRUSTED_ORIGINS`: `https://app.example.com`.
-   - `CSRF_COOKIE_DOMAIN`: `.example.com`.
+   - `DJANGO_ALLOWED_HOSTS`: the actual Render API hostname, with no scheme, e.g. `starclinch-notification-system-mwgw.onrender.com`.
+   - `CORS_ALLOWED_ORIGINS`: the exact Vercel frontend origin, e.g. `https://your-project.vercel.app`.
+   - `CSRF_TRUSTED_ORIGINS`: the same exact Vercel frontend origin.
+   - `CSRF_COOKIE_DOMAIN`: leave blank; the Vercel proxy makes requests same-origin in the browser.
    - Confirm `DJANGO_DEBUG=false` and use the generated `DJANGO_SECRET_KEY` value.
 
-6. Add `api.example.com` under **Settings → Custom Domains** for the Render service and follow Render's DNS instructions. Wait for its TLS certificate before using the domain.
-7. Confirm **Health Check Path** is `/api/health/`, then deploy. The blueprint uses:
+6. Confirm **Health Check Path** is `/api/health/`, then deploy. The blueprint uses:
 
    ```sh
    pip install -r requirements.txt && python manage.py collectstatic --noinput
@@ -61,11 +55,11 @@ The OneSignal migration `push.0002_onesignal_subscriptions` removes the earlier 
 | --- | --- | --- |
 | `DJANGO_SECRET_KEY` | Yes | Signing key. The Blueprint asks Render to generate a value. Keep it private; rotating it invalidates sessions. |
 | `DJANGO_DEBUG` | Yes | Set to `false`. |
-| `DJANGO_ALLOWED_HOSTS` | Yes | Comma-separated hostnames only; include the Render hostname and API custom domain. |
+| `DJANGO_ALLOWED_HOSTS` | Yes | Comma-separated hostnames only; include the Render service hostname. |
 | `DATABASE_URL` | Yes | Render PostgreSQL Internal Database URL. |
 | `CORS_ALLOWED_ORIGINS` | Yes | Exact frontend origin(s), including `https://`; no wildcard. |
 | `CSRF_TRUSTED_ORIGINS` | Yes | Exact origins allowed to submit session-authenticated requests; use the same frontend origin. |
-| `CSRF_COOKIE_DOMAIN` | Yes for sibling subdomains | Shared parent domain with a leading dot, e.g. `.example.com`; blank for local development. |
+| `CSRF_COOKIE_DOMAIN` | No | Leave blank when using the Vercel same-origin API proxy. |
 | `WHATSAPP_ACCESS_TOKEN` | Optional | Meta WhatsApp Cloud API sandbox token. |
 | `PHONE_NUMBER_ID` | Optional | Meta sandbox phone-number ID. |
 | `EMAIL_PROVIDER` | Optional | Explicitly `postmark` or `brevo`; unset means email is not configured. |
@@ -87,15 +81,8 @@ Optional provider credentials may be added later in Render's Environment page. W
    - Build command: `npm run build`
    - Output directory: `dist`
 
-3. Add these **Production** environment variables before the production build:
-
-   - `VITE_API_BASE_URL=https://api.example.com`
-   - `VITE_ONESIGNAL_APP_ID=<the public OneSignal Web App ID>`
-
-   Vite embeds `VITE_` variables at build time. Redeploy after changing them. Never set provider REST keys or Django secrets on Vercel.
-
-4. Add `app.example.com` under **Settings → Domains** and follow the DNS instructions. Keep it on the same parent domain as the API custom domain.
-5. Deploy from the production branch. `frontend/vercel.json` sends SPA route requests to `index.html`, so `/admin/login`, `/admin/notifications`, and `/demo` support direct navigation and refresh.
+3. Do **not** set production `VITE_API_BASE_URL`; the frontend uses relative `/api/...` paths and Vercel proxies those requests to Render. Set `VITE_ONESIGNAL_APP_ID=<the public OneSignal Web App ID>` only if Web Push is configured. Vite embeds `VITE_` variables at build time. Never set provider REST keys or Django secrets on Vercel.
+4. Deploy from the production branch. `frontend/vercel.json` proxies `/api/*` to Render and sends other route requests to `index.html`, so `/admin/login`, `/admin/notifications`, and `/demo` support direct navigation and refresh.
 
 ### Local production-build commands
 
@@ -119,8 +106,8 @@ npm run build
 
 ## OneSignal origin setup
 
-In OneSignal, configure the **Web** platform only. Add the final Vercel frontend origin exactly as deployed, such as `https://app.example.com`; do not use the API origin. Confirm `https://app.example.com/OneSignalSDKWorker.js` returns the worker script. The production frontend App ID must equal `ONESIGNAL_APP_ID` on Render and `VITE_ONESIGNAL_APP_ID` on Vercel. Browser permission and HTTPS are required. Keep Android/iOS platforms disabled. See [OneSignal Web Push setup](onesignal-web-push.md).
+In OneSignal, configure the **Web** platform only. Add the final Vercel frontend origin exactly as deployed; do not use the API origin. Confirm `<vercel-origin>/OneSignalSDKWorker.js` returns the worker script. The production frontend App ID must equal `ONESIGNAL_APP_ID` on Render and `VITE_ONESIGNAL_APP_ID` on Vercel. Browser permission and HTTPS are required. Keep Android/iOS platforms disabled. See [OneSignal Web Push setup](onesignal-web-push.md).
 
 ## After deployment
 
-Check `https://api.example.com/api/health/` returns `{"status":"ok"}`. Then test the Vercel UI, session login, admin API, CORS/CSRF, and push subscription in the browser console. Provider test-send requires real sandbox credentials and still reports acceptance rather than confirmed delivery. Deployment is not complete until the services have actually been deployed and these checks are run against the live URLs.
+Check `<vercel-origin>/api/health/` returns `{"status":"ok"}` through the proxy. Then test the Vercel UI, session login, admin API, CSRF, and push subscription in the browser console. Provider test-send requires real sandbox credentials and still reports acceptance rather than confirmed delivery. Deployment is not complete until the services have actually been deployed and these checks are run against the live URLs.
