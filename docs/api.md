@@ -27,6 +27,15 @@ Every route below requires an authenticated Django staff user (`is_staff=true`),
 | `GET`, `PUT`, `PATCH` | `/api/admin/templates/{id}/` | Read or edit a template, including `is_enabled`. |
 | `POST` | `/api/admin/templates/{id}/test-send/` | Currently returns `503 provider_not_configured` and explicitly confirms no message was sent. |
 
+Trigger `key` values are unique lowercase event identifiers containing letters, digits, and underscores, beginning with a letter. To create the two demo triggers, an authenticated staff user can `POST` these JSON bodies to `/api/admin/triggers/`:
+
+```json
+{"key":"login","name":"Login","description":"User signs in on the website."}
+{"key":"logout","name":"Logout","description":"User signs out of the website."}
+```
+
+List, retrieve, create, and update responses use the same trigger object shape: `id`, `key`, `name`, `description`, `is_active`, `created_at`, and `updated_at`. `key` and `name` are required on create; `description` is optional and `is_active` defaults to `true`.
+
 No provider delivery is simulated. No event-submission endpoint exists yet; future event handling must derive the user from the authenticated request rather than accept a user ID from the body.
 
 `GET /api/health/` is public and returns `{"status":"ok"}`.

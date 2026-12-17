@@ -1,10 +1,20 @@
+from django.core.validators import RegexValidator
 from django.db import models
 
 
 class Trigger(models.Model):
     """A named website event that can have one template per delivery channel."""
 
-    key = models.SlugField(max_length=80, unique=True)
+    key = models.SlugField(
+        max_length=80,
+        unique=True,
+        validators=[
+            RegexValidator(
+                regex=r"^[a-z][a-z0-9_]*$",
+                message="Use lowercase letters, numbers, and underscores; start with a letter.",
+            ),
+        ],
+    )
     name = models.CharField(max_length=120)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
