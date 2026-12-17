@@ -1,8 +1,11 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
 from notifications.models import NotificationChannel, NotificationTemplate
+from notifications.providers import NotConfiguredProvider
 from triggers.models import Trigger
 
 
@@ -98,7 +101,13 @@ class AdminApiPermissionTests(APITestCase):
         self.template = NotificationTemplate.objects.create(
             trigger=self.trigger,
             channel=NotificationChannel.WHATSAPP,
-            body="Welcome",
+            whatsapp_template={
+                "name": "login_welcome",
+                "language": "en_US",
+                "category": "UTILITY",
+                "status": "APPROVED",
+                "components": [{"type": "BODY", "text": "Welcome"}],
+            },
         )
 
     def test_unauthenticated_user_cannot_access_admin_api(self):
@@ -152,7 +161,8 @@ class AdminApiPermissionTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.data["error"]["code"], "permission_denied")
 
-    def test_admin_can_manage_resources_but_test_send_is_not_faked(self):
+    @patch("notifications.views.get_provider_service", return_value=NotConfiguredProvider())
+    def test_admin_can_manage_resources_but_test_send_is_not_faked(self, get_provider):
         self.client.force_authenticate(user=self.admin_user)
 
         create_response = self.client.post(
@@ -164,7 +174,7 @@ class AdminApiPermissionTests(APITestCase):
 
         test_send_response = self.client.post(
             f"/api/admin/templates/{self.template.pk}/test-send/",
-            {},
+            {"phone": "+15551234567"},
             format="json",
         )
         self.assertEqual(test_send_response.status_code, 503)

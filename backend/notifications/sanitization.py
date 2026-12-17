@@ -68,3 +68,11 @@ def sanitize_provider_response(value):
     if len(json.dumps(sanitized, ensure_ascii=False).encode("utf-8")) > MAX_RESPONSE_BYTES:
         raise ValidationError("Sanitized provider response exceeds the 16 KB storage limit.")
     return sanitized
+
+
+def sanitize_provider_text(value, *, max_length=255):
+    """Redact PII and credentials from scalar provider identifiers before logging."""
+    if not isinstance(value, str) or not value:
+        return ""
+    sanitized = sanitize_provider_response({"value": value}).get("value", "")
+    return sanitized[:max_length] if isinstance(sanitized, str) else ""

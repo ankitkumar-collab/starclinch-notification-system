@@ -25,7 +25,31 @@ Every route below requires an authenticated Django staff user (`is_staff=true`),
 | `GET`, `PUT`, `PATCH` | `/api/admin/triggers/{id}/` | Read or edit a trigger, including `is_active`. |
 | `GET`, `POST` | `/api/admin/templates/` | List or create channel templates. |
 | `GET`, `PUT`, `PATCH` | `/api/admin/templates/{id}/` | Read or edit a template, including `is_enabled`. |
-| `POST` | `/api/admin/templates/{id}/test-send/` | Currently returns `503 provider_not_configured` and explicitly confirms no message was sent. |
+| `POST` | `/api/admin/templates/{id}/test-send/` | WhatsApp sends an approved template to an explicitly supplied sandbox recipient when configured; Email and Web Push return `503 provider_not_configured`. |
+
+WhatsApp test-send requires `{"phone":"+15551234567"}`. Optional `recipient_context` and `event_context` JSON objects supply mapped template variables. A `202` response means Meta accepted the message for processing; it does not confirm delivery. The response includes the notification log ID only on provider failure and never includes the recipient phone or access token. Configure `WHATSAPP_ACCESS_TOKEN` and `PHONE_NUMBER_ID` and register the recipient in Meta first; see [WhatsApp sandbox setup](whatsapp-sandbox.md).
+
+Templates require a trigger ID, a supported channel, and `is_enabled` (defaults to `true`). Each trigger can have at most one template per channel. Email requires `subject` and `body`; Web Push requires `title` and `body`. Named variables use `{{first_name}}` syntax and must have a matching safe mapping such as `{"first_name":"user.first_name"}`.
+
+WhatsApp content is stored in the provider template structure, not in the generic `body` field. Supply the name, language, category, `APPROVED` status, and component list from an approved Meta template, for example:
+
+```json
+{
+  "trigger": 1,
+  "channel": "whatsapp",
+  "whatsapp_template": {
+    "name": "login_welcome",
+    "language": "en_US",
+    "category": "UTILITY",
+    "status": "APPROVED",
+    "components": [{"type": "BODY", "text": "Welcome back, {{1}}"}]
+  },
+  "variable_mappings": {"1": "user.first_name"},
+  "is_enabled": true
+}
+```
+
+WhatsApp variables use sequential numbered placeholders (`{{1}}`, `{{2}}`, ...). The API validates the supplied structure but does not contact Meta to verify approval. The test-send route therefore remains not configured and never reports a successful send.
 
 Trigger `key` values are unique lowercase event identifiers containing letters, digits, and underscores, beginning with a letter. To create the two demo triggers, an authenticated staff user can `POST` these JSON bodies to `/api/admin/triggers/`:
 

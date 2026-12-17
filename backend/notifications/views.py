@@ -1,12 +1,15 @@
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
 from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveModelMixin, UpdateModelMixin
 
-from notifications.models import NotificationTemplate
-from notifications.serializers import NotificationTemplateSerializer
+from notifications.dispatcher import _normalize_result
+from notifications.models import NotificationChannel, NotificationLog, NotificationTemplate
+from notifications.providers import ProviderResult, get_provider_service
+from notifications.rendering import TemplateRenderError, render_template
+from notifications.serializers import NotificationTemplateSerializer, WhatsAppTestSendSerializer
 
 
 class NotificationTemplateAdminViewSet(
@@ -24,12 +27,85 @@ class NotificationTemplateAdminViewSet(
     @action(detail=True, methods=["post"], permission_classes=[IsAdminUser], url_path="test-send")
     def test_send(self, request, pk=None):
         template = self.get_object()
+        if template.channel != NotificationChannel.WHATSAPP:
+            return Response(
+                {
+                    "error": {
+                        "code": "provider_not_configured",
+                        "message": f"{template.get_channel_display()} test sending is not configured. No message was sent.",
+                    }
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        serializer = WhatsAppTestSendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        recipient_context = dict(serializer.validated_data["recipient_context"])
+        recipient_context["phone"] = serializer.validated_data["phone"]
+        try:
+            message = render_template(
+                template,
+                user=request.user,
+                recipient_context=recipient_context,
+                event_context=serializer.validated_data["event_context"],
+            )
+        except TemplateRenderError as exc:
+            raise serializers.ValidationError({"test_context": str(exc)}) from exc
+
+        try:
+            provider = get_provider_service(template.channel)
+            result = provider.send(
+                template=template,
+                message=message,
+                recipient_context=recipient_context,
+            )
+        except Exception:
+            # Provider exceptions can contain credentials or recipient data.
+            result = ProviderResult(
+                status=NotificationLog.Status.FAILED,
+                provider_status="provider_error",
+                error_details={"code": "provider_error", "message": "The WhatsApp test send failed."},
+            )
+
+        safe_result = _normalize_result(result)
+        log = NotificationLog.objects.create(
+            trigger=template.trigger,
+            template=template,
+            user=request.user,
+            channel=template.channel,
+            status=safe_result.status,
+            provider_status=safe_result.provider_status,
+            provider_message_id=safe_result.provider_message_id,
+            provider_response=dict(safe_result.provider_response),
+            error_details=dict(safe_result.error_details),
+        )
+
+        if log.status == NotificationLog.Status.ACCEPTED:
+            return Response(
+                {
+                    "status": log.status,
+                    "provider_message_id": log.provider_message_id,
+                    "message": "Meta accepted the message for processing. Delivery is not confirmed.",
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
+        if log.status == NotificationLog.Status.NOT_CONFIGURED:
+            return Response(
+                {"error": {"code": "provider_not_configured", "message": "WhatsApp is not configured. No message was sent."}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        if safe_result.error_details.get("code") == "invalid_recipient":
+            return Response(
+                {"error": {"code": "invalid_recipient", "message": "Enter a valid international phone number."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(
             {
                 "error": {
-                    "code": "provider_not_configured",
-                    "message": f"{template.get_channel_display()} test sending is not configured. No message was sent.",
+                    "code": safe_result.error_details.get("code", "provider_error"),
+                    "message": safe_result.error_details.get("message", "WhatsApp test send failed."),
+                    "notification_log_id": log.pk,
                 }
             },
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            status=status.HTTP_502_BAD_GATEWAY,
         )

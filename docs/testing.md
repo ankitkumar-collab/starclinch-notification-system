@@ -1,6 +1,6 @@
 # Testing and checks
 
-The backend test suite covers the health endpoint, environment validation, trigger/template relationships and constraints, variable mapping validation, notification log sanitization and deletion behavior, and Web Push subscription validation.
+The backend test suite covers the health endpoint, environment validation, trigger/template API permissions and validation, notification log sanitization and relationships, Web Push subscription validation, and dispatcher rendering/failure isolation using mocked provider services.
 
 ## Local checks
 
@@ -20,4 +20,4 @@ npm install
 npm run build
 ```
 
-Additional tests are needed for future API permissions, provider error handling, and frontend login/logout and admin flows. External provider tests must not claim delivery unless a real configured sandbox/provider confirms it.
+WhatsApp Cloud API unit tests mock the HTTP transport and cover the request payload, recipient validation, unconfigured credentials, authentication/rate-limit errors, and timeouts. They do not contact Meta. Follow [whatsapp-sandbox.md](whatsapp-sandbox.md) to configure a real sandbox recipient and approved template before attempting a live send. External provider tests must not claim delivery unless a real configured sandbox/provider confirms it.

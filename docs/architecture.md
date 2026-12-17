@@ -18,7 +18,7 @@ The browser app will handle website user flows, the administrator interface, and
 
 Template variable mappings are JSON objects from a simple placeholder name to a dotted context path, such as `{"first_name": "user.first_name"}`. Expressions, nested mapping values, and paths to passwords or credentials are rejected. Provider response logs remove credential and recipient fields and redact common bearer-token, email, and phone patterns before persistence.
 
-Models and the health endpoint now exist. Trigger/template APIs, authentication flows, provider calls, and delivery behavior are still future work. Android and iOS push are out of scope.
+The internal notification dispatcher now finds active triggers, renders templates from controlled user/recipient/event mappings, and attempts enabled channels independently. A provider service interface keeps provider HTTP outside the dispatcher. WhatsApp selects a Meta Cloud API adapter when credentials are configured; Email and Web Push still return `not_configured`. Rendered bodies and recipient context are not written to logs. Android and iOS push are out of scope.
 
 ## Environment configuration
 
