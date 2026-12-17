@@ -40,4 +40,10 @@ def get_provider_service(channel):
         service = WhatsAppCloudAPIService.from_environment()
         if service.is_configured:
             return service
+    elif channel == "email":
+        from notifications.transactional_email import TransactionalEmailService
+
+        service = TransactionalEmailService.from_environment()
+        if service.is_configured:
+            return service
     return NotConfiguredProvider()

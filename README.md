@@ -54,14 +54,21 @@ Provider values are optional during local development. The app should show a cle
 | `CORS_ALLOWED_ORIGINS` | Comma-separated explicit browser origins, including scheme |
 | `CSRF_TRUSTED_ORIGINS` | Optional comma-separated origins trusted by Django CSRF checks |
 | `WHATSAPP_ACCESS_TOKEN` | WhatsApp Cloud API sandbox token |
-| `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp sandbox phone number ID |
-| `POSTMARK_SERVER_TOKEN` | Postmark transactional email token |
-| `POSTMARK_FROM_EMAIL` | Verified sender address |
+| `PHONE_NUMBER_ID` | WhatsApp sandbox phone number ID |
+| `EMAIL_PROVIDER` | Explicit email selection: `postmark` or `brevo`; blank means none selected |
+| `POSTMARK_SERVER_TOKEN` | Postmark Server API token; used only when `EMAIL_PROVIDER=postmark` |
+| `POSTMARK_FROM_EMAIL` | Postmark verified sender address; used only when `EMAIL_PROVIDER=postmark` |
+| `BREVO_API_KEY` | Brevo API key; used only when `EMAIL_PROVIDER=brevo` |
+| `BREVO_FROM_EMAIL` | Brevo verified sender address; used only when `EMAIL_PROVIDER=brevo` |
 | `WEB_PUSH_VAPID_PUBLIC_KEY` | Browser push subscription public key |
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | Web Push signing key; keep secret |
 | `WEB_PUSH_VAPID_SUBJECT` | VAPID contact URI, such as a mailto address |
 
 No credentials are included in this repository. Never commit `.env` files, API tokens, or private keys.
+
+### Transactional email provider selection
+
+**Current selection: none by default.** Set `EMAIL_PROVIDER=postmark` or `EMAIL_PROVIDER=brevo` to select exactly one provider. The service reads only that provider's credential and verified sender settings. Missing selected-provider configuration returns `not_configured`; it never switches to the other provider automatically. See [email provider setup](docs/email-provider-setup.md) for sender verification and test-send instructions.
 
 For cross-origin React requests, configure `CORS_ALLOWED_ORIGINS` to the exact Vercel origin. Credentialed cookies are enabled; production session and CSRF cookies use `SameSite=None; Secure`. The optional `CSRF_TRUSTED_ORIGINS` defaults to the explicit CORS origin list.
 

@@ -25,9 +25,9 @@ Every route below requires an authenticated Django staff user (`is_staff=true`),
 | `GET`, `PUT`, `PATCH` | `/api/admin/triggers/{id}/` | Read or edit a trigger, including `is_active`. |
 | `GET`, `POST` | `/api/admin/templates/` | List or create channel templates. |
 | `GET`, `PUT`, `PATCH` | `/api/admin/templates/{id}/` | Read or edit a template, including `is_enabled`. |
-| `POST` | `/api/admin/templates/{id}/test-send/` | WhatsApp sends an approved template to an explicitly supplied sandbox recipient when configured; Email and Web Push return `503 provider_not_configured`. |
+| `POST` | `/api/admin/templates/{id}/test-send/` | WhatsApp and Email test-send when configured; Web Push returns `503 provider_not_configured`. |
 
-WhatsApp test-send requires `{"phone":"+15551234567"}`. Optional `recipient_context` and `event_context` JSON objects supply mapped template variables. A `202` response means Meta accepted the message for processing; it does not confirm delivery. The response includes the notification log ID only on provider failure and never includes the recipient phone or access token. Configure `WHATSAPP_ACCESS_TOKEN` and `PHONE_NUMBER_ID` and register the recipient in Meta first; see [WhatsApp sandbox setup](whatsapp-sandbox.md).
+WhatsApp test-send requires `{"phone":"+15551234567"}`; Email test-send requires `{"email":"recipient@example.com"}`. Optional `recipient_context` and `event_context` JSON objects supply mapped template variables. A `202` response means the selected provider accepted the request for processing; it does not confirm delivery. The response never includes the recipient address or provider credentials. Configure WhatsApp using [WhatsApp sandbox setup](whatsapp-sandbox.md), or set `EMAIL_PROVIDER` and its matching email credentials as described in [email provider setup](email-provider-setup.md).
 
 Templates require a trigger ID, a supported channel, and `is_enabled` (defaults to `true`). Each trigger can have at most one template per channel. Email requires `subject` and `body`; Web Push requires `title` and `body`. Named variables use `{{first_name}}` syntax and must have a matching safe mapping such as `{"first_name":"user.first_name"}`.
 

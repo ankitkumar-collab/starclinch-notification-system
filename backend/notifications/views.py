@@ -7,9 +7,9 @@ from rest_framework.mixins import CreateModelMixin, ListModelMixin, RetrieveMode
 
 from notifications.dispatcher import _normalize_result
 from notifications.models import NotificationChannel, NotificationLog, NotificationTemplate
-from notifications.providers import ProviderResult, get_provider_service
+from notifications.providers import NotConfiguredProvider, ProviderResult, get_provider_service
 from notifications.rendering import TemplateRenderError, render_template
-from notifications.serializers import NotificationTemplateSerializer, WhatsAppTestSendSerializer
+from notifications.serializers import EmailTestSendSerializer, NotificationTemplateSerializer, WhatsAppTestSendSerializer
 
 
 class NotificationTemplateAdminViewSet(
@@ -27,7 +27,13 @@ class NotificationTemplateAdminViewSet(
     @action(detail=True, methods=["post"], permission_classes=[IsAdminUser], url_path="test-send")
     def test_send(self, request, pk=None):
         template = self.get_object()
-        if template.channel != NotificationChannel.WHATSAPP:
+        if template.channel == NotificationChannel.WHATSAPP:
+            test_serializer_class = WhatsAppTestSendSerializer
+            recipient_field = "phone"
+        elif template.channel == NotificationChannel.EMAIL:
+            test_serializer_class = EmailTestSendSerializer
+            recipient_field = "email"
+        else:
             return Response(
                 {
                     "error": {
@@ -38,10 +44,18 @@ class NotificationTemplateAdminViewSet(
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        serializer = WhatsAppTestSendSerializer(data=request.data)
+        provider = get_provider_service(template.channel)
+        if isinstance(provider, NotConfiguredProvider):
+            provider_name = "WhatsApp" if template.channel == NotificationChannel.WHATSAPP else "Email"
+            return Response(
+                {"error": {"code": "provider_not_configured", "message": f"{provider_name} is not configured. No message was sent."}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        serializer = test_serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         recipient_context = dict(serializer.validated_data["recipient_context"])
-        recipient_context["phone"] = serializer.validated_data["phone"]
+        recipient_context[recipient_field] = serializer.validated_data[recipient_field]
         try:
             message = render_template(
                 template,
@@ -53,7 +67,6 @@ class NotificationTemplateAdminViewSet(
             raise serializers.ValidationError({"test_context": str(exc)}) from exc
 
         try:
-            provider = get_provider_service(template.channel)
             result = provider.send(
                 template=template,
                 message=message,
@@ -61,10 +74,11 @@ class NotificationTemplateAdminViewSet(
             )
         except Exception:
             # Provider exceptions can contain credentials or recipient data.
+            provider_name = "WhatsApp" if template.channel == NotificationChannel.WHATSAPP else "Email"
             result = ProviderResult(
                 status=NotificationLog.Status.FAILED,
                 provider_status="provider_error",
-                error_details={"code": "provider_error", "message": "The WhatsApp test send failed."},
+                error_details={"code": "provider_error", "message": f"The {provider_name} test send failed."},
             )
 
         safe_result = _normalize_result(result)
@@ -81,22 +95,24 @@ class NotificationTemplateAdminViewSet(
         )
 
         if log.status == NotificationLog.Status.ACCEPTED:
+            provider_name = "Meta" if template.channel == NotificationChannel.WHATSAPP else "Email provider"
             return Response(
                 {
                     "status": log.status,
                     "provider_message_id": log.provider_message_id,
-                    "message": "Meta accepted the message for processing. Delivery is not confirmed.",
+                    "message": f"{provider_name} accepted the message for processing. Delivery is not confirmed.",
                 },
                 status=status.HTTP_202_ACCEPTED,
             )
         if log.status == NotificationLog.Status.NOT_CONFIGURED:
+            provider_name = "WhatsApp" if template.channel == NotificationChannel.WHATSAPP else "Email"
             return Response(
-                {"error": {"code": "provider_not_configured", "message": "WhatsApp is not configured. No message was sent."}},
+                {"error": {"code": "provider_not_configured", "message": f"{provider_name} is not configured. No message was sent."}},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         if safe_result.error_details.get("code") == "invalid_recipient":
             return Response(
-                {"error": {"code": "invalid_recipient", "message": "Enter a valid international phone number."}},
+                {"error": {"code": "invalid_recipient", "message": "Enter a valid recipient address."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response(
