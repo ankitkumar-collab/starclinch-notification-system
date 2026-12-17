@@ -143,6 +143,33 @@ class NotificationDispatcherTests(TestCase):
         email_provider.send.assert_called_once()
         push_provider.send.assert_called_once()
 
+    def test_each_channel_can_fail_independently_without_blocking_the_others(self):
+        for failed_channel in NotificationChannel.values:
+            with self.subTest(channel=failed_channel):
+                providers = {
+                    channel: self.make_provider(
+                        ProviderResult(status=NotificationLog.Status.ACCEPTED, provider_status="accepted")
+                    )
+                    for channel in NotificationChannel.values
+                }
+                providers[failed_channel].send.side_effect = RuntimeError("provider credential should not leak")
+
+                report = dispatch_trigger_event(
+                    "login",
+                    user=self.user,
+                    recipient_context={"email": self.user.email, "phone": "+15555550123", "site_name": "StarClinch"},
+                    event_context={"source": "website"},
+                    provider_services=providers,
+                )
+
+                self.assertEqual(len(report.logs), 3)
+                statuses = {log.channel: log.status for log in report.logs}
+                self.assertEqual(statuses[failed_channel], NotificationLog.Status.FAILED)
+                for channel, provider in providers.items():
+                    provider.send.assert_called_once()
+                    if channel != failed_channel:
+                        self.assertEqual(statuses[channel], NotificationLog.Status.ACCEPTED)
+
     def test_provider_metadata_is_sanitized_before_it_is_logged(self):
         provider = self.make_provider(
             ProviderResult(
@@ -184,6 +211,37 @@ class NotificationDispatcherTests(TestCase):
                 NotificationChannel.WEB_PUSH: "missing_template",
             },
         )
+
+    def test_reenabling_a_channel_resumes_provider_attempts(self):
+        self.email_template.is_enabled = False
+        self.email_template.save()
+        email_provider = self.make_provider(
+            ProviderResult(status=NotificationLog.Status.ACCEPTED, provider_status="accepted")
+        )
+
+        skipped = dispatch_trigger_event(
+            "login",
+            user=self.user,
+            recipient_context={"site_name": "StarClinch"},
+            event_context={"source": "website"},
+            provider_services={NotificationChannel.EMAIL: email_provider},
+        )
+        self.assertEqual(skipped.skipped_channels[NotificationChannel.EMAIL], "disabled")
+        email_provider.send.assert_not_called()
+
+        self.email_template.is_enabled = True
+        self.email_template.save()
+        attempted = dispatch_trigger_event(
+            "login",
+            user=self.user,
+            recipient_context={"site_name": "StarClinch"},
+            event_context={"source": "website"},
+            provider_services={NotificationChannel.EMAIL: email_provider},
+        )
+        email_log = next(log for log in attempted.logs if log.channel == NotificationChannel.EMAIL)
+        self.assertNotIn(NotificationChannel.EMAIL, attempted.skipped_channels)
+        self.assertEqual(email_log.status, NotificationLog.Status.ACCEPTED)
+        email_provider.send.assert_called_once()
 
     @patch.dict(os.environ, {"WHATSAPP_ACCESS_TOKEN": "", "PHONE_NUMBER_ID": ""})
     def test_unconfigured_default_provider_creates_not_configured_log(self):

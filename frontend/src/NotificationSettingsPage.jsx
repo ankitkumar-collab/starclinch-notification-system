@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { csrfHeaders, errorMessage, request } from "./api.js";
 import { TemplateEditorModal, TestSendModal } from "./TemplateEditorModal.jsx";
+import TriggerEditorModal from "./TriggerEditorModal.jsx";
 
 const CHANNELS = [
   { key: "whatsapp", label: "WhatsApp", subtitle: "Cloud API" },
@@ -47,6 +48,8 @@ export default function NotificationSettingsPage() {
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState(null);
   const [testing, setTesting] = useState(null);
+  const [editingTrigger, setEditingTrigger] = useState(null);
+  const [addingTrigger, setAddingTrigger] = useState(false);
   const [busyTemplate, setBusyTemplate] = useState(null);
 
   const load = useCallback(async (quiet = false) => {
@@ -91,6 +94,17 @@ export default function NotificationSettingsPage() {
     setNotice(message);
   }
 
+  function saveTrigger(saved, message) {
+    setTriggers((current) => {
+      const withoutCurrent = current.filter((item) => item.id !== saved.id);
+      return [...withoutCurrent, saved].sort((left, right) => left.name.localeCompare(right.name));
+    });
+    setEditingTrigger(null);
+    setAddingTrigger(false);
+    setNotice(message);
+    setActionError("");
+  }
+
   async function toggleTemplate(template) {
     setBusyTemplate(template.id);
     setActionError("");
@@ -118,9 +132,12 @@ export default function NotificationSettingsPage() {
           <h1>Notification settings</h1>
           <p className="lead">Manage each trigger and its delivery channels from one place.</p>
         </div>
-        <button type="button" className="button button-secondary refresh-button" onClick={() => void load(true)} disabled={refreshing || loading}>
-          <span aria-hidden="true">↻</span> {refreshing ? "Refreshing…" : "Refresh"}
-        </button>
+        <div className="heading-actions">
+          <button type="button" className="button button-secondary refresh-button" onClick={() => void load(true)} disabled={refreshing || loading}>
+            <span aria-hidden="true">↻</span> {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+          <button type="button" className="button button-primary" onClick={() => setAddingTrigger(true)}>＋ Add trigger</button>
+        </div>
       </section>
 
       <div className="summary-strip">
@@ -140,8 +157,8 @@ export default function NotificationSettingsPage() {
           <div className="empty-state">
             <div className="empty-icon">◇</div>
             <h2>No triggers configured</h2>
-            <p>Create the Login and Logout triggers through the admin trigger API. They will appear here automatically.</p>
-            <code>GET /api/admin/triggers/</code>
+            <p>Add a Login, Logout, or other website event to create its row in the notification matrix.</p>
+            <button type="button" className="button button-primary" onClick={() => setAddingTrigger(true)}>Add your first trigger</button>
           </div>
         ) : !loadError ? (
           <div className="table-scroll">
@@ -164,6 +181,7 @@ export default function NotificationSettingsPage() {
                         {trigger.key === "login" ? "↗" : trigger.key === "logout" ? "↙" : "◇"}
                       </span>
                       <span><strong>{trigger.name}</strong><code>{trigger.key}</code></span>
+                      <button type="button" className="button button-small button-quiet trigger-edit-button" onClick={() => setEditingTrigger(trigger)}>Edit</button>
                       {!trigger.is_active && <span className="pill pill-muted">Inactive</span>}
                     </th>
                     {CHANNELS.map((channel) => {
@@ -202,6 +220,13 @@ export default function NotificationSettingsPage() {
         />
       )}
       {testing && <TestSendModal trigger={testing.trigger} template={testing.template} onClose={() => setTesting(null)} />}
+      {(addingTrigger || editingTrigger) && (
+        <TriggerEditorModal
+          trigger={editingTrigger}
+          onClose={() => { setAddingTrigger(false); setEditingTrigger(null); }}
+          onSaved={saveTrigger}
+        />
+      )}
     </>
   );
 }

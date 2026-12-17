@@ -293,6 +293,40 @@ class NotificationTemplateApiTests(APITestCase):
         self.assertIn("No message was sent", response.data["error"]["message"])
 
     @patch("notifications.views.get_provider_service")
+    def test_edited_email_template_is_used_by_the_next_test_send(self, get_provider):
+        self.authenticate_admin()
+        template = NotificationTemplate.objects.create(
+            trigger=self.trigger,
+            channel=NotificationChannel.EMAIL,
+            subject="Original subject",
+            body="Original body",
+        )
+        edit_response = self.client.patch(
+            f"{self.endpoint}{template.pk}/",
+            {"subject": "Updated subject", "body": "Updated body"},
+            format="json",
+        )
+        self.assertEqual(edit_response.status_code, 200)
+
+        provider = Mock()
+        provider.send.return_value = ProviderResult(
+            status=NotificationLog.Status.ACCEPTED,
+            provider_status="accepted",
+            provider_message_id="email-test-456",
+        )
+        get_provider.return_value = provider
+        test_response = self.client.post(
+            f"{self.endpoint}{template.pk}/test-send/",
+            {"email": "recipient@example.test"},
+            format="json",
+        )
+
+        self.assertEqual(test_response.status_code, 202)
+        message = provider.send.call_args.kwargs["message"]
+        self.assertEqual(message.subject, "Updated subject")
+        self.assertEqual(message.body, "Updated body")
+
+    @patch("notifications.views.get_provider_service")
     def test_whatsapp_test_send_uses_configured_provider_and_logs_acceptance(self, get_provider):
         self.authenticate_admin()
         self.admin.first_name = "Test Admin"

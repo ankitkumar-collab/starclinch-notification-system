@@ -60,6 +60,7 @@ h1, h2, h3, .brand-lockup strong { font-family: Inter, ui-sans-serif, system-ui,
 .page-content { width: min(1480px, 100%); margin: 0 auto; padding: 38px clamp(22px, 4vw, 60px) 58px; }
 
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+.heading-actions { display: flex; align-items: center; gap: 9px; }
 .eyebrow { margin-bottom: 9px; color: #71858e; font-size: 10px; font-weight: 700; letter-spacing: .13em; line-height: 1.4; text-transform: uppercase; }
 .page-heading h1 { margin-bottom: 8px; color: var(--ink); font-size: clamp(27px, 3vw, 34px); line-height: 1.15; }
 .lead { margin-bottom: 0; color: var(--muted); font-size: 14px; }
@@ -94,6 +95,7 @@ h1, h2, h3, .brand-lockup strong { font-family: Inter, ui-sans-serif, system-ui,
 .trigger-cell > span:nth-child(2) { min-width: 0; display: grid; gap: 4px; }
 .trigger-cell strong { font-size: 12px; }
 .trigger-cell code { color: #89969c; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 400; }
+.trigger-edit-button { margin-left: auto; }
 .trigger-mark { width: 31px; height: 31px; display: inline-grid; flex: 0 0 auto; place-items: center; border-radius: 9px; font-size: 18px; }
 .mark-login { color: #167a72; background: #e5f4ef; }
 .mark-logout { color: #b47945; background: #fbf0e4; }
@@ -241,6 +243,7 @@ h1, h2, h3, .brand-lockup strong { font-family: Inter, ui-sans-serif, system-ui,
   .breadcrumb { gap: 7px; font-size: 10px; }
   .signout-link { margin-left: 1px; font-size: 10px; }
   .page-heading { gap: 12px; }
+  .heading-actions { flex-wrap: wrap; justify-content: flex-end; }
   .page-heading h1 { font-size: 27px; }
   .refresh-button { min-width: 40px; padding: 0 10px; font-size: 0; }
   .refresh-button span { font-size: 17px; }

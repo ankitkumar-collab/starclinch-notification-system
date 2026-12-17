@@ -10,11 +10,11 @@ logger = logging.getLogger(__name__)
 
 def dispatch_user_event(trigger_key, user):
     """Dispatch an auth event using recipient details from the authenticated user."""
-    recipient_context = {
-        "email": user.email,
-        "phone": user.phone_number,
-    }
     try:
+        recipient_context = {
+            "email": user.email,
+            "phone": user.phone_number,
+        }
         return dispatch_trigger_event(
             trigger_key,
             user=user,

@@ -210,7 +210,7 @@ class WebsiteNotificationIntegrationTests(APITestCase):
                     "language": "en_US",
                     "category": "UTILITY",
                     "status": "APPROVED",
-                    "components": [{"type": "BODY", "text": "Hello {{1}}"}],
+                    "components": [{"type": "BODY", "text": f"{trigger.name} hello {{{{1}}}}"}],
                 },
                 variable_mappings={"1": "user.first_name"},
             )
@@ -272,6 +272,18 @@ class WebsiteNotificationIntegrationTests(APITestCase):
         self.assertEqual(logs[NotificationChannel.WHATSAPP].status, NotificationLog.Status.FAILED)
         self.assertEqual(logs[NotificationChannel.EMAIL].status, NotificationLog.Status.ACCEPTED)
         self.assertEqual(logs[NotificationChannel.WEB_PUSH].status, NotificationLog.Status.ACCEPTED)
+        self.assertEqual(
+            self.providers[NotificationChannel.EMAIL].send.call_args.kwargs["message"].subject,
+            "Login notice",
+        )
+        self.assertEqual(
+            self.providers[NotificationChannel.WHATSAPP].send.call_args.kwargs["message"].whatsapp_template["components"][0]["text"],
+            "Login hello {{1}}",
+        )
+        self.assertEqual(
+            self.providers[NotificationChannel.WEB_PUSH].send.call_args.kwargs["message"].title,
+            "Login notice",
+        )
         self.assertNotIn("private", str(logs[NotificationChannel.WHATSAPP].error_details))
 
     @patch("notifications.dispatcher.get_provider_service")
@@ -314,6 +326,18 @@ class WebsiteNotificationIntegrationTests(APITestCase):
         self.assertEqual(
             logs.get(channel=NotificationChannel.EMAIL).status,
             NotificationLog.Status.FAILED,
+        )
+        self.assertEqual(
+            self.providers[NotificationChannel.EMAIL].send.call_args.kwargs["message"].subject,
+            "Logout notice",
+        )
+        self.assertEqual(
+            self.providers[NotificationChannel.WHATSAPP].send.call_args.kwargs["message"].whatsapp_template["components"][0]["text"],
+            "Logout hello {{1}}",
+        )
+        self.assertEqual(
+            self.providers[NotificationChannel.WEB_PUSH].send.call_args.kwargs["message"].title,
+            "Logout notice",
         )
         subscription.refresh_from_db()
         self.assertFalse(subscription.is_active)

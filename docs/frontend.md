@@ -3,7 +3,7 @@
 The Vite app provides three routes:
 
 - `/admin/login`: administrator session login. The API and page both require staff access for dashboard operations.
-- `/admin/notifications`: trigger-by-channel template table. Each cell loads backend state and supports create, edit, enable/disable, and test-send.
+- `/admin/notifications`: trigger-by-channel table. Admins can add/edit triggers; each channel cell loads backend state and supports template create, edit, enable/disable, and test-send.
 - `/demo`: website user login/logout flow and browser push subscription controls.
 
 `frontend/vercel.json` rewrites direct route requests to the Vite app entry point so refreshing these paths on Vercel continues to work.
@@ -21,7 +21,7 @@ npm run dev
 
 Open the Vite URL printed by the dev server. `VITE_API_BASE_URL` defaults to `http://localhost:8000`. Set `VITE_ONESIGNAL_APP_ID` only when configuring browser push; this public app ID is not a secret. Never put provider API keys in Vite environment variables.
 
-Use a Django staff account at `/admin/login`. Template and trigger requests use the authenticated Django session and CSRF cookie. Trigger rows are loaded from `/api/admin/triggers/`; create Login and Logout triggers through that API if they are not present yet.
+Use a Django staff account at `/admin/login`. Template and trigger requests use the authenticated Django session and CSRF cookie. Trigger rows are loaded from `/api/admin/triggers/`; use **Add trigger** to create Login, Logout, or other supported event rows.
 
 ## Template editing and test-send
 

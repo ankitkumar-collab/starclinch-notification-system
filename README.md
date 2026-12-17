@@ -80,9 +80,9 @@ The initial Django user model is `accounts.User`, based on Django's `AbstractUse
 
 ## Deployment
 
-- Backend: Django service on Render.
-- Frontend: Vite static app on Vercel.
-- Configure secrets in each host's environment settings. Live provider delivery and deployment will be documented only after they have been configured and verified.
+- Backend: Django service on Render with PostgreSQL, WhiteNoise static serving, Gunicorn, and pre-deploy migrations.
+- Frontend: Vite static app on Vercel with SPA rewrites.
+- Follow [production deployment steps](docs/deployment.md) for custom domains, environment variables, dashboard configuration, and checks. This repository is prepared for deployment; no live deployment is claimed.
 
 ## Assessment reference
 
