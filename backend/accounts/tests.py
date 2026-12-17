@@ -1,21 +1,27 @@
-from unittest.mock import patch
+import uuid
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
-from notifications.models import NotificationChannel, NotificationTemplate
-from notifications.providers import NotConfiguredProvider
+from notifications.models import NotificationChannel, NotificationLog, NotificationTemplate
+from notifications.providers import NotConfiguredProvider, ProviderResult
+from push.models import PushSubscription
 from triggers.models import Trigger
 
 
 class SessionAuthenticationTests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.user = get_user_model().objects.create_user(
             username="website-user",
             password="correct-horse-battery-staple",
             first_name="Website",
         )
+        Trigger.objects.get_or_create(key="login", defaults={"name": "Login"})
+        Trigger.objects.get_or_create(key="logout", defaults={"name": "Logout"})
         self.client = APIClient(enforce_csrf_checks=True)
 
     def csrf_token(self):
@@ -180,3 +186,149 @@ class AdminApiPermissionTests(APITestCase):
         self.assertEqual(test_send_response.status_code, 503)
         self.assertEqual(test_send_response.data["error"]["code"], "provider_not_configured")
         self.assertIn("No message was sent", test_send_response.data["error"]["message"])
+
+
+class WebsiteNotificationIntegrationTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = get_user_model().objects.create_user(
+            username="event-user",
+            password="event-test-password",
+            first_name="Ada",
+            email="ada@example.test",
+            phone_number="+15555550123",
+        )
+        self.login_trigger = Trigger.objects.create(key="login", name="Login")
+        self.logout_trigger = Trigger.objects.create(key="logout", name="Logout")
+        self.templates = {}
+        for trigger in (self.login_trigger, self.logout_trigger):
+            self.templates[(trigger.key, NotificationChannel.WHATSAPP)] = NotificationTemplate.objects.create(
+                trigger=trigger,
+                channel=NotificationChannel.WHATSAPP,
+                whatsapp_template={
+                    "name": f"{trigger.key}_notice",
+                    "language": "en_US",
+                    "category": "UTILITY",
+                    "status": "APPROVED",
+                    "components": [{"type": "BODY", "text": "Hello {{1}}"}],
+                },
+                variable_mappings={"1": "user.first_name"},
+            )
+            self.templates[(trigger.key, NotificationChannel.EMAIL)] = NotificationTemplate.objects.create(
+                trigger=trigger,
+                channel=NotificationChannel.EMAIL,
+                subject=f"{trigger.name} notice",
+                body="Hello {{first_name}}",
+                variable_mappings={"first_name": "user.first_name"},
+            )
+            self.templates[(trigger.key, NotificationChannel.WEB_PUSH)] = NotificationTemplate.objects.create(
+                trigger=trigger,
+                channel=NotificationChannel.WEB_PUSH,
+                title=f"{trigger.name} notice",
+                body="Hello {{first_name}}",
+                variable_mappings={"first_name": "user.first_name"},
+            )
+        self.providers = {
+            channel: Mock() for channel in NotificationChannel.values
+        }
+        for provider in self.providers.values():
+            provider.send.return_value = ProviderResult(
+                status=NotificationLog.Status.ACCEPTED,
+                provider_status="accepted",
+            )
+
+    def login_with_csrf(self):
+        csrf_response = self.client.get(reverse("auth-csrf"))
+        self.assertEqual(csrf_response.status_code, 200)
+        return self.client.post(
+            reverse("auth-login"),
+            {"username": "event-user", "password": "event-test-password"},
+            format="json",
+            HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value,
+        )
+
+    def provider_factory(self, channel):
+        return self.providers[channel]
+
+    @patch("notifications.dispatcher.get_provider_service")
+    def test_successful_login_dispatches_all_channels_and_isolates_failure(self, get_provider):
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.providers[NotificationChannel.WHATSAPP].send.side_effect = RuntimeError("token=private")
+        get_provider.side_effect = self.provider_factory
+
+        response = self.login_with_csrf()
+
+        self.assertEqual(response.status_code, 200)
+        for provider in self.providers.values():
+            provider.send.assert_called_once()
+            self.assertEqual(provider.send.call_args.kwargs["user"], self.user)
+            self.assertEqual(
+                provider.send.call_args.kwargs["recipient_context"],
+                {"email": "ada@example.test", "phone": "+15555550123"},
+            )
+        logs = {log.channel: log for log in NotificationLog.objects.filter(user=self.user)}
+        self.assertEqual(set(logs), set(NotificationChannel.values))
+        self.assertEqual({log.trigger.key for log in logs.values()}, {"login"})
+        self.assertEqual(logs[NotificationChannel.WHATSAPP].status, NotificationLog.Status.FAILED)
+        self.assertEqual(logs[NotificationChannel.EMAIL].status, NotificationLog.Status.ACCEPTED)
+        self.assertEqual(logs[NotificationChannel.WEB_PUSH].status, NotificationLog.Status.ACCEPTED)
+        self.assertNotIn("private", str(logs[NotificationChannel.WHATSAPP].error_details))
+
+    @patch("notifications.dispatcher.get_provider_service")
+    def test_successful_logout_dispatches_before_deactivating_current_browser(self, get_provider):
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.client.get(reverse("auth-csrf"))
+        subscription = PushSubscription.objects.create(
+            user=self.user,
+            onesignal_subscription_id=uuid.uuid4(),
+        )
+        self.providers[NotificationChannel.EMAIL].send.return_value = ProviderResult(
+            status=NotificationLog.Status.FAILED,
+            provider_status="provider_error",
+            error_details={"code": "provider_error"},
+        )
+
+        def send_push(**kwargs):
+            self.assertTrue(PushSubscription.objects.get(pk=subscription.pk).is_active)
+            return ProviderResult(status=NotificationLog.Status.ACCEPTED, provider_status="accepted")
+
+        self.providers[NotificationChannel.WEB_PUSH].send.side_effect = send_push
+        get_provider.side_effect = self.provider_factory
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.post(
+            reverse("auth-logout"),
+            {"subscription_id": str(subscription.onesignal_subscription_id)},
+            format="json",
+            HTTP_X_CSRFTOKEN=self.client.cookies["csrftoken"].value,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"status": "logged_out"})
+        for provider in self.providers.values():
+            provider.send.assert_called_once()
+            self.assertEqual(provider.send.call_args.kwargs["user"], self.user)
+        logs = NotificationLog.objects.filter(user=self.user)
+        self.assertEqual(logs.count(), 3)
+        self.assertEqual({log.trigger.key for log in logs}, {"logout"})
+        self.assertEqual(
+            logs.get(channel=NotificationChannel.EMAIL).status,
+            NotificationLog.Status.FAILED,
+        )
+        subscription.refresh_from_db()
+        self.assertFalse(subscription.is_active)
+
+    @patch("notifications.dispatcher.get_provider_service")
+    def test_disabled_channel_is_skipped_during_login(self, get_provider):
+        self.client = APIClient(enforce_csrf_checks=True)
+        self.templates[("login", NotificationChannel.EMAIL)].is_enabled = False
+        self.templates[("login", NotificationChannel.EMAIL)].save()
+        get_provider.side_effect = self.provider_factory
+
+        response = self.login_with_csrf()
+
+        self.assertEqual(response.status_code, 200)
+        self.providers[NotificationChannel.WHATSAPP].send.assert_called_once()
+        self.providers[NotificationChannel.EMAIL].send.assert_not_called()
+        self.providers[NotificationChannel.WEB_PUSH].send.assert_called_once()
+        self.assertEqual(NotificationLog.objects.filter(user=self.user).count(), 2)

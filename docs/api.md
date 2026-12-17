@@ -9,9 +9,9 @@ The API uses Django session authentication only; it does not issue bearer or DRF
 | Method | Path | Access | Result |
 | --- | --- | --- | --- |
 | `GET` | `/api/auth/csrf/` | Public | Sets the CSRF cookie; body is `{"status":"ready"}`. |
-| `POST` | `/api/auth/login/` | Public + CSRF | Accepts `username` and `password`; establishes a session and returns a safe user profile. Invalid credentials return a generic error. |
+| `POST` | `/api/auth/login/` | Public + CSRF | Accepts `username` and `password`; establishes a session, dispatches the `login` trigger, and returns a safe user profile. Invalid credentials return a generic error. |
 | `GET` | `/api/auth/me/` | Authenticated session | Returns the current session user’s safe profile. |
-| `POST` | `/api/auth/logout/` | Authenticated session + CSRF | Flushes the session and returns `{"status":"logged_out"}`. |
+| `POST` | `/api/auth/logout/` | Authenticated session + CSRF | Dispatches the `logout` trigger before flushing the session. Accepts an optional `subscription_id` to deactivate only this browser's OneSignal subscription after dispatch. |
 | `POST` | `/api/push/subscriptions/` | Authenticated session + CSRF | Accepts `subscription_id`; associates the browser subscription with the current user. |
 | `DELETE` | `/api/push/subscriptions/` | Authenticated session + CSRF | Accepts `subscription_id`; marks only the current user's subscription inactive. |
 
@@ -51,7 +51,7 @@ WhatsApp content is stored in the provider template structure, not in the generi
 }
 ```
 
-WhatsApp variables use sequential numbered placeholders (`{{1}}`, `{{2}}`, ...). The API validates the supplied structure but does not contact Meta to verify approval. The test-send route therefore remains not configured and never reports a successful send.
+WhatsApp variables use sequential numbered placeholders (`{{1}}`, `{{2}}`, ...). The API validates the supplied structure but does not contact Meta to verify approval. Test-send uses the configured WhatsApp service; without credentials it returns `provider_not_configured`. A provider acceptance response is not a delivery receipt.
 
 Trigger `key` values are unique lowercase event identifiers containing letters, digits, and underscores, beginning with a letter. To create the two demo triggers, an authenticated staff user can `POST` these JSON bodies to `/api/admin/triggers/`:
 
@@ -62,7 +62,7 @@ Trigger `key` values are unique lowercase event identifiers containing letters, 
 
 List, retrieve, create, and update responses use the same trigger object shape: `id`, `key`, `name`, `description`, `is_active`, `created_at`, and `updated_at`. `key` and `name` are required on create; `description` is optional and `is_active` defaults to `true`.
 
-No provider delivery is simulated. No event-submission endpoint exists yet; future event handling must derive the user from the authenticated request rather than accept a user ID from the body.
+Login and logout dispatch synchronously using the authenticated user as the recipient. The dispatcher attempts each enabled template independently, skips missing or disabled templates, and creates one sanitized `NotificationLog` per attempted channel. The user's email and optional `phone_number` (set in Django admin in international E.164 format) populate recipient context; the user's OneSignal subscriptions are selected by the backend. Provider acceptance does not confirm delivery.
 
 `GET /api/health/` is public and returns `{"status":"ok"}`.
 

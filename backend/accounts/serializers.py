@@ -25,3 +25,7 @@ class UserProfileSerializer(serializers.Serializer):
     first_name = serializers.CharField(read_only=True)
     last_name = serializers.CharField(read_only=True)
     is_staff = serializers.BooleanField(read_only=True)
+
+
+class LogoutSerializer(serializers.Serializer):
+    subscription_id = serializers.UUIDField(required=False)

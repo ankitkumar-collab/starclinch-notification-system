@@ -1,53 +1,102 @@
-import { useEffect, useState } from "react";
-import { getOneSignal, oneSignalConfigured, waitForSubscriptionId } from "./onesignal.js";
+import { useCallback, useEffect, useState } from "react";
+import { AdminLoginPage } from "./AuthPages.jsx";
+import { bootstrapCsrf, csrfHeaders, request } from "./api.js";
+import DemoUserPage from "./DemoUserPage.jsx";
+import NotificationSettingsPage from "./NotificationSettingsPage.jsx";
+import { getOneSignal, oneSignalConfigured } from "./onesignal.js";
+import { useBrowserPush } from "./useBrowserPush.js";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
-
-function readCookie(name) {
-  const prefix = `${name}=`;
-  const item = document.cookie.split(";").map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(prefix));
-  return item ? decodeURIComponent(item.slice(prefix.length)) : "";
+function AppLink({ to, navigate, children, className = "" }) {
+  return (
+    <a
+      href={to}
+      className={className}
+      onClick={(event) => {
+        event.preventDefault();
+        navigate(to);
+      }}
+    >
+      {children}
+    </a>
+  );
 }
 
-async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    credentials: "include",
-    ...options,
-  });
-  const payload = response.status === 204 ? null : await response.json();
-  if (!response.ok) {
-    const error = new Error(payload?.error?.message || "The request could not be completed.");
-    error.code = payload?.error?.code;
-    throw error;
-  }
-  return payload;
+function AppShell({ user, path, navigate, onLogout, error, children }) {
+  return (
+    <div className="app-frame">
+      <aside className="sidebar">
+        <AppLink to="/admin/notifications" navigate={navigate} className="brand-lockup">
+          <span className="brand-mark">S</span>
+          <span><strong>StarClinch</strong><small>Notification Studio</small></span>
+        </AppLink>
+        <div className="sidebar-label">Workspace</div>
+        <nav className="side-nav" aria-label="Main navigation">
+          {user?.is_staff && (
+            <AppLink to="/admin/notifications" navigate={navigate} className={`nav-item ${path.startsWith("/admin/notifications") ? "active" : ""}`}>
+              <span className="nav-icon">▦</span><span>Notification settings</span>
+            </AppLink>
+          )}
+          <AppLink to="/demo" navigate={navigate} className={`nav-item ${path === "/demo" ? "active" : ""}`}>
+            <span className="nav-icon">⌂</span><span>Demo website</span>
+          </AppLink>
+          {!user?.is_staff && (
+            <AppLink to="/admin/login" navigate={navigate} className={`nav-item ${path === "/admin/login" ? "active" : ""}`}>
+              <span className="nav-icon">⌑</span><span>Administrator sign in</span>
+            </AppLink>
+          )}
+        </nav>
+        <div className="sidebar-spacer" />
+        <div className="sidebar-foot">
+          <span className="online-dot" /> Backend-connected workspace
+        </div>
+      </aside>
+      <div className="app-main-column">
+        <header className="topbar">
+          <div className="breadcrumb"><span>Workspace</span><b>/</b><strong>{path.startsWith("/admin") ? "Notification settings" : "Demo website"}</strong></div>
+          <div className="topbar-user">
+            <span className="topbar-avatar">{(user?.first_name || user?.username || "U").slice(0, 1).toUpperCase()}</span>
+            <span className="topbar-name">{user?.first_name || user?.username || "Guest"}</span>
+            {user && <button type="button" className="text-link signout-link" onClick={onLogout}>Sign out</button>}
+          </div>
+        </header>
+        <main className="page-content">
+          {error && <div className="notice notice-error page-notice" role="alert">{error}</div>}
+          {children}
+        </main>
+      </div>
+    </div>
+  );
 }
 
-async function bootstrapCsrf() {
-  await request("/api/auth/csrf/");
-}
-
-async function updatePushSubscription(method, subscriptionId) {
-  await request("/api/push/subscriptions/", {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": readCookie("csrftoken"),
-    },
-    body: JSON.stringify({ subscription_id: subscriptionId }),
-  });
+function AccessDenied({ navigate }) {
+  return (
+    <main className="center-state">
+      <span className="denied-icon">!</span>
+      <p className="eyebrow">Access restricted</p>
+      <h1>Administrator access required</h1>
+      <p>This account cannot open Notification Settings. Sign in with a Django staff account.</p>
+      <button type="button" className="button button-primary" onClick={() => navigate("/admin/login")}>Return to admin sign in</button>
+    </main>
+  );
 }
 
 export default function App() {
+  const [path, setPath] = useState(window.location.pathname || "/demo");
   const [user, setUser] = useState(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [pushStatus, setPushStatus] = useState("unknown");
-  const [pushBusy, setPushBusy] = useState(false);
-  const [pushError, setPushError] = useState("");
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState("");
+  const browserPush = useBrowserPush(user);
+
+  const navigate = useCallback((destination) => {
+    if (window.location.pathname !== destination) window.history.pushState({}, "", destination);
+    setPath(destination);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setPath(window.location.pathname || "/demo");
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -56,213 +105,92 @@ export default function App() {
         await bootstrapCsrf();
         const payload = await request("/api/auth/me/");
         if (active) setUser(payload.user);
-      } catch (requestError) {
-        // An unauthenticated session is the normal first-visit state.
-        if (active && requestError.code !== "not_authenticated") setError(requestError.message);
+      } catch (error) {
+        if (active && error.code !== "not_authenticated") setAuthError(error.message);
       } finally {
-        if (active) setLoading(false);
+        if (active) setAuthLoading(false);
       }
     })();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    if (!user || !oneSignalConfigured()) return undefined;
-    let active = true;
-    let oneSignal;
-    const syncSubscription = async (id, optedIn) => {
-      if (!id) return;
-      try {
-        if (optedIn) {
-          await updatePushSubscription("POST", id);
-          if (active) setPushStatus("enabled");
-        } else {
-          await updatePushSubscription("DELETE", id).catch(() => {});
-          if (active) setPushStatus("disabled");
-        }
-      } catch {
-        if (active) setPushError("Could not save this browser subscription to your account.");
-      }
-    };
-    getOneSignal().then(async (sdk) => {
-      if (!active) return;
-      oneSignal = sdk;
-      await sdk.login(String(user.id));
-      const push = sdk.User.PushSubscription;
-      if (push.id && push.optedIn) await syncSubscription(push.id, true);
-      else if (active) setPushStatus(push.optedIn ? "pending" : "disabled");
-      push.addEventListener("change", onSubscriptionChange);
-    }).catch(() => {
-      if (active) setPushError("OneSignal could not initialize. Check the configured site origin and app ID.");
-    });
-    async function onSubscriptionChange(event) {
-      const push = oneSignal?.User.PushSubscription;
-      await syncSubscription(event.current?.id || push?.id, Boolean(event.current?.optedIn ?? push?.optedIn));
-    }
-    return () => {
-      active = false;
-      oneSignal?.User.PushSubscription.removeEventListener("change", onSubscriptionChange);
-    };
-  }, [user]);
+    if (path === "/") navigate("/demo");
+    else if (path === "/admin" || path === "/admin/") navigate("/admin/notifications");
+  }, [path, navigate]);
 
-  async function handleLogin(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await bootstrapCsrf();
-      const payload = await request("/api/auth/login/", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": readCookie("csrftoken"),
-        },
-        body: JSON.stringify({ username, password }),
-      });
-      setUser(payload.user);
-      setPassword("");
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setBusy(false);
-    }
+  useEffect(() => {
+    if (authLoading) return;
+    if (path.startsWith("/admin/notifications") && !user) navigate("/admin/login");
+    else if (path === "/admin/login" && user?.is_staff) navigate("/admin/notifications");
+  }, [authLoading, path, user, navigate]);
+
+  async function login(credentials) {
+    await bootstrapCsrf();
+    const payload = await request("/api/auth/login/", {
+      method: "POST",
+      headers: csrfHeaders(),
+      body: JSON.stringify(credentials),
+    });
+    setAuthError("");
+    setUser(payload.user);
+    return payload.user;
   }
 
-  async function handleLogout() {
-    setBusy(true);
-    setError("");
-    try {
-      if (oneSignalConfigured()) {
-        try {
-          const sdk = await getOneSignal();
-          const subscriptionId = sdk.User.PushSubscription.id;
-          if (subscriptionId && sdk.User.PushSubscription.optedIn) {
-            await updatePushSubscription("DELETE", subscriptionId).catch(() => {});
-          }
-          await sdk.logout();
-        } catch {
-          // Django logout still works when the optional push SDK is unavailable.
-        }
+  async function logout() {
+    let oneSignal;
+    let subscriptionId;
+    if (oneSignalConfigured()) {
+      try {
+        oneSignal = await getOneSignal();
+        subscriptionId = oneSignal.User.PushSubscription.id;
+      } catch {
+        // Session logout remains available if the optional push SDK is offline.
       }
+    }
+    try {
       await request("/api/auth/logout/", {
         method: "POST",
-        headers: { "X-CSRFToken": readCookie("csrftoken") },
+        headers: csrfHeaders(),
+        body: JSON.stringify(subscriptionId ? { subscription_id: subscriptionId } : {}),
       });
-      setUser(null);
-      setPassword("");
-      await bootstrapCsrf();
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setBusy(false);
+    } catch (error) {
+      setAuthError(error.message);
+      throw error;
     }
+    if (oneSignal) await oneSignal.logout().catch(() => {});
+    setUser(null);
+    await bootstrapCsrf().catch(() => {});
   }
 
-  async function enableBrowserPush() {
-    setPushBusy(true);
-    setPushError("");
-    try {
-      if (!oneSignalConfigured()) throw new Error("Web Push is not configured. Set VITE_ONESIGNAL_APP_ID.");
-      const sdk = await getOneSignal();
-      if (!sdk.Notifications.isPushSupported()) throw new Error("This browser does not support Web Push.");
-      if (Notification.permission === "denied") {
-        throw new Error("Notifications are blocked for this site. Allow them in browser site settings, then try again.");
-      }
-      if (Notification.permission !== "granted") await sdk.Notifications.requestPermission();
-      if (Notification.permission !== "granted") throw new Error("Notification permission was not granted.");
-      await sdk.login(String(user.id));
-      await sdk.User.PushSubscription.optIn();
-      const subscriptionId = await waitForSubscriptionId(sdk);
-      await updatePushSubscription("POST", subscriptionId);
-      setPushStatus("enabled");
-    } catch (pushRequestError) {
-      setPushError(pushRequestError.message || "Browser push could not be enabled.");
-    } finally {
-      setPushBusy(false);
-    }
+  if (authLoading) {
+    return <main className="boot-screen"><span className="spinner" /><p>Connecting to your workspace…</p></main>;
   }
 
-  async function disableBrowserPush() {
-    setPushBusy(true);
-    setPushError("");
-    try {
-      const sdk = await getOneSignal();
-      const subscriptionId = sdk.User.PushSubscription.id;
-      if (subscriptionId) await updatePushSubscription("DELETE", subscriptionId).catch((requestError) => {
-        if (requestError.code !== "subscription_not_found") throw requestError;
-      });
-      await sdk.User.PushSubscription.optOut();
-      setPushStatus("disabled");
-    } catch (pushRequestError) {
-      setPushError(pushRequestError.message || "Browser push could not be disabled.");
-    } finally {
-      setPushBusy(false);
-    }
+  if (path === "/admin/login") {
+    return (
+      <AdminLoginPage
+        onLogin={login}
+        onLogout={logout}
+        navigate={navigate}
+        initialError={authError}
+      />
+    );
   }
 
-  if (loading) return <main><p>Checking your session…</p></main>;
+  if (path.startsWith("/admin/notifications")) {
+    if (!user) return <main className="boot-screen"><span className="spinner" /><p>Redirecting to administrator sign in…</p></main>;
+    if (!user.is_staff) return <AccessDenied navigate={navigate} />;
+    return (
+      <AppShell user={user} path={path} navigate={navigate} error={authError} onLogout={() => void logout().then(() => navigate("/admin/login")).catch(() => {})}>
+        <NotificationSettingsPage />
+      </AppShell>
+    );
+  }
 
   return (
-    <main>
-      <h1>StarClinch Notification Management</h1>
-      {error && <p role="alert">{error}</p>}
-      {user ? (
-        <section aria-labelledby="session-heading">
-          <h2 id="session-heading">Welcome, {user.first_name || user.username}</h2>
-          <p>Signed in as {user.username}{user.is_staff ? " · Admin" : ""}</p>
-          <div aria-labelledby="push-heading">
-            <h3 id="push-heading">Browser notifications</h3>
-            {!oneSignalConfigured() ? (
-              <p>Not configured. Set VITE_ONESIGNAL_APP_ID to enable browser notifications.</p>
-            ) : (
-              <>
-                <p>Subscription: {pushStatus}</p>
-                {pushStatus === "enabled" ? (
-                  <button type="button" onClick={disableBrowserPush} disabled={pushBusy}>Disable browser notifications</button>
-                ) : (
-                  <button type="button" onClick={enableBrowserPush} disabled={pushBusy}>
-                    {pushBusy ? "Updating…" : "Enable browser notifications"}
-                  </button>
-                )}
-                {pushError && <p role="alert">{pushError}</p>}
-              </>
-            )}
-          </div>
-          <button type="button" onClick={handleLogout} disabled={busy}>
-            {busy ? "Signing out…" : "Log out"}
-          </button>
-        </section>
-      ) : (
-        <form onSubmit={handleLogin}>
-          <h2>Log in</h2>
-          <label>
-            Username
-            <input
-              autoComplete="username"
-              name="username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-            />
-          </label>
-          <label>
-            Password
-            <input
-              autoComplete="current-password"
-              name="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            {busy ? "Signing in…" : "Log in"}
-          </button>
-        </form>
-      )}
-    </main>
+    <AppShell user={user} path="/demo" navigate={navigate} error={authError} onLogout={() => void logout().catch(() => {})}>
+      <DemoUserPage user={user} onLogin={login} onLogout={() => void logout().catch(() => {})} browserPush={browserPush} />
+    </AppShell>
   );
 }

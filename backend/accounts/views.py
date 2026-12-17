@@ -7,7 +7,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from accounts.serializers import LoginSerializer, UserProfileSerializer
+from accounts.serializers import LoginSerializer, LogoutSerializer, UserProfileSerializer
+from notifications.events import dispatch_user_event
+from push.models import PushSubscription
 
 
 def csrf_protected(view):
@@ -50,6 +52,7 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
         django_login(request._request, user)
+        dispatch_user_event("login", user)
         response = Response({"user": UserProfileSerializer(user).data})
         return no_store(response)
 
@@ -66,6 +69,17 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        serializer = LogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        dispatch_user_event("logout", user)
+        subscription_id = serializer.validated_data.get("subscription_id")
+        if subscription_id:
+            PushSubscription.objects.filter(
+                user=user,
+                onesignal_subscription_id=subscription_id,
+                is_active=True,
+            ).update(is_active=False)
         django_logout(request._request)
         response = Response({"status": "logged_out"})
         return no_store(response)

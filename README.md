@@ -36,8 +36,9 @@ set -a && source .env && set +a
 Local development uses `development.sqlite3` if `DATABASE_URL` is empty; production requires PostgreSQL.
 
 Frontend setup: run `npm install` and `npm run dev` from `frontend/`.
+The admin and demo routes, template editing, and test-send workflow are described in [frontend setup](docs/frontend.md).
 
-Create an administrator with `manage.py createsuperuser`, then use Django admin to create a regular demo account. The React site signs users in with an HttpOnly session cookie and CSRF protection; it does not store an API token in browser storage. The session APIs and staff-only trigger/template APIs are documented in `docs/api.md`.
+Create an administrator with `manage.py createsuperuser`, then use Django admin to create a regular demo account. Set the account's optional `phone_number` in international E.164 format to enable WhatsApp event delivery; email comes from its email field. Successful website login/logout dispatch the matching triggers. The React site signs users in with an HttpOnly session cookie and CSRF protection; it does not store an API token in browser storage. The session APIs and staff-only trigger/template APIs are documented in `docs/api.md`.
 
 Do not put real credentials in source control. Copy placeholder values from the `.env.example` files into local `.env` files and set real values only in your local environment or deployment settings.
 
